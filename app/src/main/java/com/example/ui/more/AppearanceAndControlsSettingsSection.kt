@@ -83,8 +83,8 @@ fun AppearanceAndControlsSettingsSection(
 
     // 1. ADVANCED THEME STUDIO CARD
     AuraSectionHeader(
-        title = "Themes & Motion",
-        subtitle = "15 premium themes & futuristic UI cursor",
+        title = "Themes, Photo & Motion",
+        subtitle = "${AppTheme.entries.size} themes, custom photo background & UI cursor",
         accentColor = palette.primaryAccent
     )
     Spacer(modifier = Modifier.height(6.dp))

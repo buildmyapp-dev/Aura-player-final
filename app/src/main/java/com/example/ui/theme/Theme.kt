@@ -40,6 +40,10 @@ fun MyApplicationTheme(
     val textPrimary by animateColorAsState(target.textPrimary, animSpec, label = "textPrimary")
     val textSecondary by animateColorAsState(target.textSecondary, animSpec, label = "textSecondary")
     val textTertiary by animateColorAsState(target.textTertiary, animSpec, label = "textTertiary")
+    val cardBg by animateColorAsState(target.cardBg, animSpec, label = "cardBg")
+    val divider by animateColorAsState(target.divider, animSpec, label = "divider")
+    val errorColor by animateColorAsState(target.error, animSpec, label = "errorColor")
+    val successColor by animateColorAsState(target.success, animSpec, label = "successColor")
 
     val animatedPalette = AuraPalette(
         bgTop = bgTop,
@@ -55,6 +59,10 @@ fun MyApplicationTheme(
         textSecondary = textSecondary,
         textTertiary = textTertiary,
         onAccent = target.onAccent,
+        cardBg = cardBg,
+        divider = divider,
+        error = errorColor,
+        success = successColor,
         isLight = target.isLight
     )
 
@@ -77,7 +85,8 @@ fun MyApplicationTheme(
             surfaceVariant = animatedPalette.surfaceElevated,
             onSurfaceVariant = animatedPalette.textSecondary,
             outline = animatedPalette.borderSubtle,
-            error = RoseNeon,
+            outlineVariant = animatedPalette.divider,
+            error = animatedPalette.error,
             onError = Color.White
         )
     } else {
@@ -87,7 +96,7 @@ fun MyApplicationTheme(
             primaryContainer = animatedPalette.surfaceElevated,
             onPrimaryContainer = animatedPalette.primaryAccent,
             secondary = animatedPalette.secondaryAccent,
-            onSecondary = Color.White,
+            onSecondary = animatedPalette.onAccent,
             secondaryContainer = animatedPalette.surface,
             onSecondaryContainer = animatedPalette.textPrimary,
             tertiary = animatedPalette.tertiaryAccent,
@@ -99,7 +108,8 @@ fun MyApplicationTheme(
             surfaceVariant = animatedPalette.surfaceElevated,
             onSurfaceVariant = animatedPalette.textSecondary,
             outline = animatedPalette.borderSubtle,
-            error = RoseNeon,
+            outlineVariant = animatedPalette.divider,
+            error = animatedPalette.error,
             onError = Color.White
         )
     }

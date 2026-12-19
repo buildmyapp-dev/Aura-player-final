@@ -22,6 +22,7 @@ import android.os.Build
 import android.os.IBinder
 import android.os.SystemClock
 import android.util.Log
+import android.view.KeyEvent
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.example.AuraApplication
@@ -31,6 +32,7 @@ import com.example.data.model.MediaItem
 import com.example.util.AudioArtworkLoader
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -61,6 +63,7 @@ class MediaPlaybackService : Service() {
     private var isForegroundActive: Boolean = false
     private var lastLoadedArtworkUri: String? = null
     private var cachedArtworkBitmap: Bitmap? = null
+    private var artworkLoadJob: Job? = null
     private var fallbackArtBitmap: Bitmap? = null
     private var noisyReceiverRegistered: Boolean = false
 
@@ -122,14 +125,59 @@ class MediaPlaybackService : Service() {
                     audioPlayer.pause()
                     stopPlaybackNotification()
                 }
+
+                override fun onMediaButtonEvent(mediaButtonIntent: Intent): Boolean {
+                    val keyEvent: KeyEvent? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        mediaButtonIntent.getParcelableExtra(Intent.EXTRA_KEY_EVENT, KeyEvent::class.java)
+                    } else {
+                        @Suppress("DEPRECATION")
+                        mediaButtonIntent.getParcelableExtra(Intent.EXTRA_KEY_EVENT)
+                    }
+                    if (keyEvent != null && keyEvent.action == KeyEvent.ACTION_DOWN && keyEvent.repeatCount == 0) {
+                        return handleMediaKeyCode(keyEvent.keyCode)
+                    }
+                    return super.onMediaButtonEvent(mediaButtonIntent)
+                }
             })
             isActive = true
         }
         mediaSession = session
     }
 
+    private fun handleMediaKeyCode(keyCode: Int): Boolean {
+        return when (keyCode) {
+            KeyEvent.KEYCODE_MEDIA_PLAY -> {
+                audioPlayer.resume()
+                true
+            }
+            KeyEvent.KEYCODE_MEDIA_PAUSE -> {
+                audioPlayer.pause()
+                true
+            }
+            KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
+            KeyEvent.KEYCODE_HEADSETHOOK -> {
+                audioPlayer.togglePlay()
+                true
+            }
+            KeyEvent.KEYCODE_MEDIA_NEXT -> {
+                audioPlayer.nextTrack()
+                true
+            }
+            KeyEvent.KEYCODE_MEDIA_PREVIOUS -> {
+                audioPlayer.prevTrack()
+                true
+            }
+            KeyEvent.KEYCODE_MEDIA_STOP -> {
+                audioPlayer.pause()
+                stopPlaybackNotification()
+                true
+            }
+            else -> false
+        }
+    }
+
     private fun observePlayerState() {
-        // Observe track & play/pause transitions to update notification & artwork without spamming 500ms ticks
+        // Observe track & play/pause transitions to update notification & artwork without blocking
         serviceScope.launch {
             audioPlayer.state
                 .map { Triple(it.currentTrack, it.isPlaying, it.duration) }
@@ -140,13 +188,31 @@ class MediaPlaybackService : Service() {
                         return@collect
                     }
 
-                    if (track.uri != lastLoadedArtworkUri) {
+                    val trackChanged = track.uri != lastLoadedArtworkUri
+                    if (trackChanged) {
                         lastLoadedArtworkUri = track.uri
-                        cachedArtworkBitmap = AudioArtworkLoader.loadAlbumArt(
-                            context = applicationContext,
-                            uriString = track.uri,
-                            targetSizePx = 256
-                        )
+                        // Show cached memory art immediately on frame 1 (or fallback) so notification updates instantaneously
+                        cachedArtworkBitmap = AudioArtworkLoader.peekCachedAlbumArt(track.uri, 512)
+                            ?: AudioArtworkLoader.peekCachedAlbumArt(track.uri, 256)
+                        artworkLoadJob?.cancel()
+                        val requestedUri = track.uri
+                        artworkLoadJob = serviceScope.launch {
+                            val loaded = AudioArtworkLoader.loadAlbumArt(
+                                context = applicationContext,
+                                uriString = requestedUri,
+                                targetSizePx = 512
+                            )
+                            val latest = audioPlayer.state.value
+                            val latestTrack = latest.currentTrack
+                            if (lastLoadedArtworkUri == requestedUri && latestTrack != null && latestTrack.uri == requestedUri) {
+                                if (loaded != null && loaded !== cachedArtworkBitmap) {
+                                    cachedArtworkBitmap = loaded
+                                    val posMs = (latest.currentTime * 1000f).toLong().coerceAtLeast(0L)
+                                    updateMediaSessionState(latestTrack, latest.isPlaying, posMs, latest.duration)
+                                    postOrUpdateNotification(latestTrack, latest.isPlaying)
+                                }
+                            }
+                        }
                     }
 
                     val currentPosMs = (audioPlayer.state.value.currentTime * 1000f).toLong().coerceAtLeast(0L)
@@ -196,6 +262,17 @@ class MediaPlaybackService : Service() {
                 stopPlaybackNotification()
                 return START_NOT_STICKY
             }
+            Intent.ACTION_MEDIA_BUTTON -> {
+                val keyEvent: KeyEvent? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    intent.getParcelableExtra(Intent.EXTRA_KEY_EVENT, KeyEvent::class.java)
+                } else {
+                    @Suppress("DEPRECATION")
+                    intent.getParcelableExtra(Intent.EXTRA_KEY_EVENT)
+                }
+                if (keyEvent != null && keyEvent.action == KeyEvent.ACTION_DOWN && keyEvent.repeatCount == 0) {
+                    handleMediaKeyCode(keyEvent.keyCode)
+                }
+            }
         }
 
         // Always fulfill startForegroundService contract promptly & keep lockscreen/notification in sync
@@ -226,6 +303,7 @@ class MediaPlaybackService : Service() {
                 runCatching {
                     ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_DETACH)
                     isForegroundActive = false
+                    isForegroundRunning = false
                 }
             }
         } else {
@@ -306,20 +384,29 @@ class MediaPlaybackService : Service() {
                 }
                 ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, fgType)
                 isForegroundActive = true
+                isForegroundRunning = true
             } else {
                 if (isForegroundActive) {
                     ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_DETACH)
                     isForegroundActive = false
+                    isForegroundRunning = false
                 }
                 notificationManager?.notify(NOTIFICATION_ID, notification)
             }
         } catch (se: SecurityException) {
             Log.w(TAG, "Media notification foreground security warning: ${se.message}")
-            try {
-                notificationManager?.notify(NOTIFICATION_ID, notification)
-            } catch (_: Exception) {}
+            isForegroundActive = false
+            isForegroundRunning = false
+            runCatching { notificationManager?.notify(NOTIFICATION_ID, notification) }
         } catch (e: Exception) {
-            Log.w(TAG, "Media notification update warning: ${e.message}")
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && e is ForegroundServiceStartNotAllowedException) {
+                Log.w(TAG, "Foreground promotion blocked from background: ${e.message}")
+            } else {
+                Log.w(TAG, "Media notification update warning: ${e.message}")
+            }
+            isForegroundActive = false
+            isForegroundRunning = false
+            runCatching { notificationManager?.notify(NOTIFICATION_ID, notification) }
         }
     }
 
@@ -447,6 +534,7 @@ class MediaPlaybackService : Service() {
             if (isForegroundActive) {
                 ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
                 isForegroundActive = false
+                isForegroundRunning = false
             }
             notificationManager?.cancel(NOTIFICATION_ID)
         } catch (_: Exception) {}
@@ -455,6 +543,8 @@ class MediaPlaybackService : Service() {
 
     override fun onDestroy() {
         isServiceRunning = false
+        isForegroundRunning = false
+        artworkLoadJob?.cancel()
         if (noisyReceiverRegistered) {
             runCatching { unregisterReceiver(becomingNoisyReceiver) }
             noisyReceiverRegistered = false
@@ -490,12 +580,17 @@ class MediaPlaybackService : Service() {
         var isServiceRunning: Boolean = false
             private set
 
+        @Volatile
+        var isForegroundRunning: Boolean = false
+            private set
+
         /**
-         * Safely ensures the single MediaPlaybackService is running and synced with AuraAudioPlayer.
-         * Never creates duplicate services; handles Android 12+ background FGS restrictions gracefully.
+         * Safely ensures the single MediaPlaybackService is running and promoted to foreground
+         * when actively playing. Never creates duplicate services; handles Android 12+ background
+         * FGS restrictions gracefully.
          */
         fun ensureStarted(context: Context) {
-            if (isServiceRunning) return
+            if (isServiceRunning && isForegroundRunning) return
             val appCtx = context.applicationContext
             val intent = Intent(appCtx, MediaPlaybackService::class.java).apply {
                 action = ACTION_SYNC_PLAYBACK

@@ -51,7 +51,8 @@
         <service
             android:name=".player.MediaPlaybackService"
             android:exported="false"
-            android:foregroundServiceType="mediaPlayback" />
+            android:foregroundServiceType="mediaPlayback"
+            android:stopWithTask="false" />
         <receiver
             android:name=".hisab.HisabReminderReceiver"
             android:exported="false" />

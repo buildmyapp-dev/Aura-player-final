@@ -1,5 +1,8 @@
 package com.example.ui.more
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -13,37 +16,46 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -53,24 +65,70 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.data.model.AppTheme
 import com.example.ui.theme.AuraThemePalettes
+import com.example.ui.theme.CustomBackgroundStorage
+import com.example.ui.theme.CustomBgScaleMode
 import com.example.ui.theme.LocalAuraPalette
 import com.example.ui.theme.ThemeBackdrop
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlin.math.roundToInt
 
 /**
- * Full 15-theme Advanced Theme Changer dialog with a real-time interactive Live Preview card
- * before applying, gradient theme preview tiles, readable contrast checks, and instant Apply/Cancel.
+ * Full Aura Theme Studio dialog with real-time interactive Live Preview card,
+ * simple/signature filters, and personal gallery custom photo background controls.
  */
 @Composable
 fun ThemeChangerDialog(
     currentTheme: AppTheme,
     reducedMotion: Boolean,
+    customBgImagePath: String? = null,
+    customBgDimOpacity: Float = CustomBackgroundStorage.DEFAULT_DIM_OPACITY,
+    customBgScaleMode: String = "FILL",
+    customBgOffsetX: Float = 0.5f,
+    customBgOffsetY: Float = 0.5f,
+    customBgRevision: Long = 0L,
+    onCustomBgSaved: (String) -> Unit = {},
+    onCustomBgDimChange: (Float) -> Unit = {},
+    onCustomBgScaleModeChange: (String) -> Unit = {},
+    onCustomBgOffsetChange: (Float, Float) -> Unit = { _, _ -> },
+    onCustomBgRemove: () -> Unit = {},
     onPreviewThemeChanged: (AppTheme?) -> Unit,
     onApplyTheme: (AppTheme) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var selectedCandidate by remember(currentTheme) { mutableStateOf(currentTheme) }
+    var isSavingPhoto by remember { mutableStateOf(false) }
+    var photoStatusMessage by remember { mutableStateOf<String?>(null) }
     val activePalette = LocalAuraPalette.current
     val previewPalette = AuraThemePalettes.paletteFor(selectedCandidate)
+    val hasCustomPhoto = remember(customBgImagePath, customBgRevision) {
+        CustomBackgroundStorage.hasValidFile(customBgImagePath)
+    }
+
+    val photoPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { pickedUri ->
+        if (pickedUri == null) return@rememberLauncherForActivityResult
+        isSavingPhoto = true
+        photoStatusMessage = null
+        scope.launch {
+            val savedPath = withContext(Dispatchers.IO) {
+                CustomBackgroundStorage.savePickedImage(context, pickedUri)
+            }
+            isSavingPhoto = false
+            if (savedPath != null) {
+                onCustomBgSaved(savedPath)
+                selectedCandidate = AppTheme.CUSTOM_PHOTO
+                onPreviewThemeChanged(AppTheme.CUSTOM_PHOTO)
+                photoStatusMessage = "Photo saved safely on device"
+            } else {
+                photoStatusMessage = "Could not load selected image"
+            }
+        }
+    }
 
     Dialog(
         onDismissRequest = {
@@ -85,12 +143,14 @@ fun ThemeChangerDialog(
             border = BorderStroke(1.dp, activePalette.primaryAccent.copy(alpha = 0.45f)),
             modifier = Modifier
                 .fillMaxWidth(0.94f)
-                .padding(vertical = 24.dp)
+                .heightIn(max = 760.dp)
+                .padding(vertical = 20.dp)
                 .testTag("theme_changer_dialog")
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
                     .padding(16.dp)
             ) {
                 // Header
@@ -161,6 +221,12 @@ fun ThemeChangerDialog(
                     ThemeBackdrop(
                         theme = selectedCandidate,
                         animate = !reducedMotion,
+                        customBgImagePath = customBgImagePath,
+                        customBgDimOpacity = customBgDimOpacity,
+                        customBgScaleMode = customBgScaleMode,
+                        customBgOffsetX = customBgOffsetX,
+                        customBgOffsetY = customBgOffsetY,
+                        customBgRevision = customBgRevision,
                         modifier = Modifier.fillMaxSize()
                     )
 
@@ -252,6 +318,210 @@ fun ThemeChangerDialog(
                     }
                 }
 
+                Spacer(modifier = Modifier.height(10.dp))
+
+                // Quick Upload Custom Background Action (Android Photo Picker — zero storage permission)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedButton(
+                        onClick = {
+                            photoPickerLauncher.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                            )
+                        },
+                        enabled = !isSavingPhoto,
+                        border = BorderStroke(1.dp, previewPalette.primaryAccent.copy(alpha = 0.65f)),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("theme_upload_custom_bg_button")
+                    ) {
+                        if (isSavingPhoto) {
+                            CircularProgressIndicator(
+                                color = previewPalette.primaryAccent,
+                                strokeWidth = 2.dp,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Saving...", color = activePalette.textPrimary, fontSize = 12.sp)
+                        } else {
+                            Icon(
+                                imageVector = Icons.Default.AddPhotoAlternate,
+                                contentDescription = null,
+                                tint = previewPalette.primaryAccent,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = if (hasCustomPhoto) "Replace Custom Photo" else "Upload Custom Background",
+                                color = activePalette.textPrimary,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+
+                    if (hasCustomPhoto) {
+                        OutlinedButton(
+                            onClick = {
+                                CustomBackgroundStorage.removeCustomBackground(context, customBgImagePath)
+                                onCustomBgRemove()
+                                photoStatusMessage = "Custom background removed"
+                            },
+                            border = BorderStroke(1.dp, activePalette.error.copy(alpha = 0.65f)),
+                            shape = RoundedCornerShape(12.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                            modifier = Modifier.testTag("theme_remove_custom_bg_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Delete,
+                                contentDescription = "Remove Custom Background",
+                                tint = activePalette.error,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                }
+
+                if (photoStatusMessage != null) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = photoStatusMessage!!,
+                        color = previewPalette.primaryAccent,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+
+                // Custom Background Adjustment Panel (Crop/Fit/Center, Dimming Overlay, Position)
+                if (selectedCandidate == AppTheme.CUSTOM_PHOTO) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = activePalette.surface,
+                        border = BorderStroke(1.dp, previewPalette.primaryAccent.copy(alpha = 0.35f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = if (hasCustomPhoto) "Custom Photo Controls" else "Tap 'Upload Custom Background' above to pick a photo",
+                                color = activePalette.textPrimary,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+
+                            // Scale Mode: Fill | Fit | Center
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                CustomBgScaleMode.entries.forEach { mode ->
+                                    val active = CustomBgScaleMode.fromStored(customBgScaleMode) == mode
+                                    Surface(
+                                        shape = RoundedCornerShape(9.dp),
+                                        color = if (active) previewPalette.primaryAccent.copy(alpha = 0.2f) else activePalette.surfaceElevated,
+                                        border = BorderStroke(1.dp, if (active) previewPalette.primaryAccent else activePalette.borderSubtle),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(9.dp))
+                                            .clickable { onCustomBgScaleModeChange(mode.name) }
+                                    ) {
+                                        Box(
+                                            modifier = Modifier.padding(vertical = 6.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = mode.label,
+                                                color = if (active) previewPalette.primaryAccent else activePalette.textSecondary,
+                                                fontSize = 11.sp,
+                                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Dimming Overlay Slider (ensures UI text remains crisp & readable)
+                            Column {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text("Dimming Overlay", color = activePalette.textSecondary, fontSize = 11.sp)
+                                    Text("${(customBgDimOpacity * 100f).roundToInt()}%", color = previewPalette.primaryAccent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                }
+                                Slider(
+                                    value = customBgDimOpacity.coerceIn(0f, CustomBackgroundStorage.MAX_DIM_OPACITY),
+                                    onValueChange = { onCustomBgDimChange(it) },
+                                    valueRange = 0f..CustomBackgroundStorage.MAX_DIM_OPACITY,
+                                    colors = SliderDefaults.colors(
+                                        thumbColor = previewPalette.primaryAccent,
+                                        activeTrackColor = previewPalette.primaryAccent,
+                                        inactiveTrackColor = activePalette.borderSubtle
+                                    )
+                                )
+                            }
+
+                            // Horizontal & Vertical Pan Position (visible when photo is present)
+                            if (hasCustomPhoto) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            Text("Pan X", color = activePalette.textSecondary, fontSize = 10.sp)
+                                            Text("${(customBgOffsetX * 100f).roundToInt()}%", color = activePalette.textSecondary, fontSize = 10.sp)
+                                        }
+                                        Slider(
+                                            value = customBgOffsetX.coerceIn(0f, 1f),
+                                            onValueChange = { onCustomBgOffsetChange(it, customBgOffsetY) },
+                                            valueRange = 0f..1f,
+                                            colors = SliderDefaults.colors(
+                                                thumbColor = previewPalette.primaryAccent,
+                                                activeTrackColor = previewPalette.primaryAccent,
+                                                inactiveTrackColor = activePalette.borderSubtle
+                                            )
+                                        )
+                                    }
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            Text("Pan Y", color = activePalette.textSecondary, fontSize = 10.sp)
+                                            Text("${(customBgOffsetY * 100f).roundToInt()}%", color = activePalette.textSecondary, fontSize = 10.sp)
+                                        }
+                                        Slider(
+                                            value = customBgOffsetY.coerceIn(0f, 1f),
+                                            onValueChange = { onCustomBgOffsetChange(customBgOffsetX, it) },
+                                            valueRange = 0f..1f,
+                                            colors = SliderDefaults.colors(
+                                                thumbColor = previewPalette.primaryAccent,
+                                                activeTrackColor = previewPalette.primaryAccent,
+                                                inactiveTrackColor = activePalette.borderSubtle
+                                            )
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
                 var themeFilter by remember { mutableStateOf("all") }
                 val displayedThemes = remember(themeFilter) {
                     when (themeFilter) {
@@ -305,7 +575,7 @@ fun ThemeChangerDialog(
                     columns = GridCells.Fixed(2),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(300.dp),
+                        .height(256.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                     contentPadding = PaddingValues(bottom = 8.dp)

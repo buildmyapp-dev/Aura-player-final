@@ -8,6 +8,7 @@ import android.media.MediaPlayer
 import android.media.audiofx.Equalizer
 import android.net.Uri
 import android.os.Build
+import android.os.PowerManager
 import android.util.Log
 import com.example.data.model.DEFAULT_EQUALIZER_PRESETS
 import com.example.data.model.EqualizerPreset
@@ -82,6 +83,7 @@ object PlaybackQueueNavigator {
 data class AudioPlayerState(
     val currentTrack: MediaItem? = null,
     val isPlaying: Boolean = false,
+    val isPreparing: Boolean = false,
     val currentTime: Float = 0f,
     val duration: Float = 0f,
     val seekRevision: Long = 0L,
@@ -106,18 +108,27 @@ class AuraAudioPlayer(private val context: Context) {
     private val audioManager: AudioManager? =
         context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
 
+    var onPersistLastTrack: ((String?, Float) -> Unit)? = null
+
     private var mediaPlayer: MediaPlayer? = null
     private var audioEqualizer: Equalizer? = null
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var progressJob: Job? = null
     private var sleepTimerJob: Job? = null
     private var audioFocusRequest: AudioFocusRequest? = null
     private var pausedByTransientFocusLoss: Boolean = false
+    private var isDucked: Boolean = false
+    private var playGeneration: Long = 0L
+    private var isPlayerPrepared: Boolean = false
+    private var pendingSeekMs: Long = -1L
+    private var lastPersistedAtMs: Long = 0L
+    private var lastPersistedTrackId: String? = null
 
     private val focusChangeListener = AudioManager.OnAudioFocusChangeListener { focusChange ->
         when (focusChange) {
             AudioManager.AUDIOFOCUS_LOSS -> {
                 pausedByTransientFocusLoss = false
+                isDucked = false
                 pause()
             }
             AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
@@ -127,12 +138,11 @@ class AuraAudioPlayer(private val context: Context) {
                 }
             }
             AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
-                try {
-                    val duckVol = (_state.value.volume * 0.25f).coerceIn(0.05f, 1f)
-                    mediaPlayer?.setVolume(duckVol, duckVol)
-                } catch (_: Exception) {}
+                isDucked = true
+                applyVolume()
             }
             AudioManager.AUDIOFOCUS_GAIN -> {
+                isDucked = false
                 applyVolume()
                 if (pausedByTransientFocusLoss) {
                     pausedByTransientFocusLoss = false
@@ -188,11 +198,47 @@ class AuraAudioPlayer(private val context: Context) {
         } catch (_: Exception) {}
     }
 
+    private fun persistLastTrack(force: Boolean = false) {
+        val track = _state.value.currentTrack
+        val posSec = _state.value.currentTime.coerceAtLeast(0f)
+        val now = System.currentTimeMillis()
+        if (!force && track?.id == lastPersistedTrackId && now - lastPersistedAtMs < 5_000L) {
+            return
+        }
+        lastPersistedTrackId = track?.id
+        lastPersistedAtMs = now
+        onPersistLastTrack?.invoke(track?.id, posSec)
+    }
+
+    /**
+     * Restores the previously played track metadata paused on cold launch without auto-playing
+     * or disturbing an already active track.
+     */
+    fun restoreLastTrack(track: MediaItem, positionSec: Float, queue: List<MediaItem>) {
+        if (_state.value.currentTrack != null) return
+        val maxDur = track.duration.coerceAtLeast(1L).toFloat()
+        val clampedPos = positionSec.coerceIn(0f, maxDur)
+        val resolvedQueue = if (queue.any { it.id == track.id }) queue else listOf(track) + queue
+        _state.update {
+            it.copy(
+                currentTrack = track,
+                queue = resolvedQueue,
+                isPlaying = false,
+                isPreparing = false,
+                currentTime = clampedPos,
+                duration = maxDur,
+                playbackError = null
+            )
+        }
+        lastPersistedTrackId = track.id
+    }
+
     private fun startProgressTracking() {
         progressJob?.cancel()
         progressJob = scope.launch {
             while (isActive) {
-                if (_state.value.isPlaying) {
+                val snapshot = _state.value
+                if (snapshot.isPlaying && isPlayerPrepared) {
                     val mp = mediaPlayer
                     if (mp != null) {
                         try {
@@ -202,6 +248,7 @@ class AuraAudioPlayer(private val context: Context) {
                                 _state.update {
                                     it.copy(currentTime = currentSec, duration = totalSec)
                                 }
+                                persistLastTrack(force = false)
                             }
                         } catch (_: IllegalStateException) {
                             // Player may be transitioning
@@ -213,80 +260,138 @@ class AuraAudioPlayer(private val context: Context) {
         }
     }
 
-    fun playTrack(track: MediaItem, newQueue: List<MediaItem>? = null) {
+    fun playTrack(track: MediaItem, newQueue: List<MediaItem>? = null, startPosSec: Float = 0f) {
         if (newQueue != null) {
             _state.update { it.copy(queue = newQueue) }
         } else if (!_state.value.queue.any { it.id == track.id }) {
             _state.update { it.copy(queue = it.queue + track) }
         }
 
+        val generation = ++playGeneration
+        isPlayerPrepared = false
+        val clampedStartSec = startPosSec.coerceAtLeast(0f)
+        pendingSeekMs = if (clampedStartSec > 0.25f) (clampedStartSec * 1000f).toLong() else -1L
+        pausedByTransientFocusLoss = false
+
         _state.update {
             it.copy(
                 currentTrack = track,
-                isPlaying = false,
-                currentTime = 0f,
+                isPlaying = true,
+                isPreparing = true,
+                currentTime = clampedStartSec,
                 duration = track.duration.coerceAtLeast(1L).toFloat(),
                 playbackError = null
             )
         }
+        persistLastTrack(force = true)
 
         try {
             releaseEqualizer()
-            mediaPlayer?.release()
+            mediaPlayer?.let { old ->
+                runCatching { old.reset() }
+                runCatching { old.release() }
+            }
             mediaPlayer = null
 
             requestAudioFocus()
             val uri = Uri.parse(track.uri)
-            val mp = MediaPlayer().apply {
-                setAudioAttributes(
-                    AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_MEDIA)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                        .build()
-                )
-                setDataSource(context, uri)
-                setOnErrorListener { _, what, extra ->
-                    Log.w("AuraAudioPlayer", "Audio error: what=$what extra=$extra")
-                    _state.update {
-                        it.copy(
-                            isPlaying = false,
-                            playbackError = "Unable to play this audio file."
-                        )
+            val mp = MediaPlayer()
+            mp.setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                    .build()
+            )
+            runCatching {
+                mp.setWakeMode(context.applicationContext, PowerManager.PARTIAL_WAKE_LOCK)
+            }
+            mp.setDataSource(context, uri)
+            mp.setOnErrorListener { failedPlayer, what, extra ->
+                if (generation != playGeneration || failedPlayer !== mediaPlayer) return@setOnErrorListener true
+                Log.w("AuraAudioPlayer", "Audio error: what=$what extra=$extra")
+                isPlayerPrepared = false
+                pendingSeekMs = -1L
+                _state.update {
+                    it.copy(
+                        isPlaying = false,
+                        isPreparing = false,
+                        playbackError = "Unable to play this audio file."
+                    )
+                }
+                true
+            }
+            mp.setOnCompletionListener { completedPlayer ->
+                if (generation != playGeneration || completedPlayer !== mediaPlayer) return@setOnCompletionListener
+                handleTrackEnded()
+            }
+            mp.setOnPreparedListener { prepared ->
+                if (generation != playGeneration || prepared !== mediaPlayer) {
+                    runCatching { prepared.release() }
+                    return@setOnPreparedListener
+                }
+                isPlayerPrepared = true
+                attachEqualizer(prepared.audioSessionId)
+                applyVolume()
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && _state.value.playbackSpeed != 1.0f) {
+                    try {
+                        prepared.playbackParams = prepared.playbackParams.setSpeed(_state.value.playbackSpeed)
+                    } catch (_: Exception) {}
+                }
+                val seekTarget = pendingSeekMs
+                pendingSeekMs = -1L
+                if (seekTarget > 0L) {
+                    runCatching {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                            prepared.seekTo(seekTarget, MediaPlayer.SEEK_CLOSEST)
+                        } else {
+                            prepared.seekTo(seekTarget.toInt())
+                        }
                     }
-                    true
                 }
-                setOnCompletionListener {
-                    handleTrackEnded()
+                val shouldStart = _state.value.isPlaying
+                if (shouldStart) {
+                    runCatching { prepared.start() }
+                        .onFailure { err ->
+                            Log.e("AuraAudioPlayer", "Start failed for ${track.name}: ${err.message}", err)
+                            _state.update {
+                                it.copy(
+                                    isPlaying = false,
+                                    isPreparing = false,
+                                    playbackError = "Could not start playback: ${track.name}"
+                                )
+                            }
+                            return@setOnPreparedListener
+                        }
                 }
-                prepare()
+                val realDur = (prepared.duration / 1000f)
+                    .coerceAtLeast(track.duration.coerceAtLeast(1L).toFloat())
+                _state.update {
+                    it.copy(
+                        isPlaying = shouldStart,
+                        isPreparing = false,
+                        duration = realDur,
+                        seekRevision = it.seekRevision + 1L,
+                        playbackError = null
+                    )
+                }
+                if (shouldStart) {
+                    MediaPlaybackService.ensureStarted(context)
+                }
             }
             mediaPlayer = mp
-            attachEqualizer(mp.audioSessionId)
-            val vol = (_state.value.volume * (_state.value.volumeBoostPercent / 100f)).coerceIn(0f, 1f)
-            mp.setVolume(vol, vol)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && _state.value.playbackSpeed != 1.0f) {
-                try {
-                    mp.playbackParams = mp.playbackParams.setSpeed(_state.value.playbackSpeed)
-                } catch (_: Exception) {}
-            }
-            mp.start()
-            val realDur = (mp.duration / 1000f).coerceAtLeast(track.duration.coerceAtLeast(1L).toFloat())
-            _state.update {
-                it.copy(
-                    isPlaying = true,
-                    duration = realDur,
-                    seekRevision = it.seekRevision + 1L,
-                    playbackError = null
-                )
-            }
+            // Kick off foreground service immediately while still in user-interaction context
             MediaPlaybackService.ensureStarted(context)
+            mp.prepareAsync()
         } catch (e: Exception) {
             Log.e("AuraAudioPlayer", "Failed to play ${track.name}: ${e.message}", e)
+            isPlayerPrepared = false
+            pendingSeekMs = -1L
             mediaPlayer?.release()
             mediaPlayer = null
             _state.update {
                 it.copy(
                     isPlaying = false,
+                    isPreparing = false,
                     playbackError = "Could not open audio file: ${track.name}"
                 )
             }
@@ -325,6 +430,9 @@ class AuraAudioPlayer(private val context: Context) {
         val current = _state.value.currentTrack
         val remaining = _state.value.queue.filterNot { it.id == trackId }
         if (current?.id == trackId) {
+            playGeneration++
+            isPlayerPrepared = false
+            pendingSeekMs = -1L
             try {
                 mediaPlayer?.stop()
                 mediaPlayer?.release()
@@ -335,11 +443,13 @@ class AuraAudioPlayer(private val context: Context) {
                 it.copy(
                     currentTrack = null,
                     isPlaying = false,
+                    isPreparing = false,
                     currentTime = 0f,
                     duration = 0f,
                     queue = remaining
                 )
             }
+            persistLastTrack(force = true)
         } else {
             _state.update { it.copy(queue = remaining) }
         }
@@ -352,11 +462,20 @@ class AuraAudioPlayer(private val context: Context) {
             return
         }
         if (current != null && mediaPlayer == null) {
-            playTrack(current)
+            playTrack(current, startPosSec = _state.value.currentTime)
             return
         }
         val nextPlay = !_state.value.isPlaying
         _state.update { it.copy(isPlaying = nextPlay) }
+        if (!isPlayerPrepared) {
+            if (nextPlay) {
+                requestAudioFocus()
+                MediaPlaybackService.ensureStarted(context)
+            } else {
+                persistLastTrack(force = true)
+            }
+            return
+        }
         try {
             if (nextPlay) {
                 requestAudioFocus()
@@ -364,6 +483,7 @@ class AuraAudioPlayer(private val context: Context) {
                 MediaPlaybackService.ensureStarted(context)
             } else {
                 mediaPlayer?.pause()
+                persistLastTrack(force = true)
             }
         } catch (e: Exception) {
             Log.w("AuraAudioPlayer", "togglePlay failed: ${e.message}")
@@ -373,17 +493,23 @@ class AuraAudioPlayer(private val context: Context) {
 
     fun pause() {
         _state.update { it.copy(isPlaying = false) }
-        try { mediaPlayer?.pause() } catch (_: Exception) {}
+        if (isPlayerPrepared) {
+            try { mediaPlayer?.pause() } catch (_: Exception) {}
+        }
+        persistLastTrack(force = true)
     }
 
     fun resume() {
-        if (mediaPlayer == null && _state.value.currentTrack != null) {
-            playTrack(_state.value.currentTrack!!)
+        val current = _state.value.currentTrack
+        if (mediaPlayer == null && current != null) {
+            playTrack(current, startPosSec = _state.value.currentTime)
             return
         }
         requestAudioFocus()
         _state.update { it.copy(isPlaying = true) }
-        try { mediaPlayer?.start() } catch (_: Exception) {}
+        if (isPlayerPrepared) {
+            try { mediaPlayer?.start() } catch (_: Exception) {}
+        }
         MediaPlaybackService.ensureStarted(context)
     }
 
@@ -435,16 +561,21 @@ class AuraAudioPlayer(private val context: Context) {
                 seekRevision = it.seekRevision + 1L
             )
         }
-        try {
-            val mp = mediaPlayer
-            if (mp != null) {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    mp.seekTo(targetMs, MediaPlayer.SEEK_CLOSEST)
-                } else {
-                    mp.seekTo(targetMs.toInt())
+        if (isPlayerPrepared) {
+            try {
+                val mp = mediaPlayer
+                if (mp != null) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        mp.seekTo(targetMs, MediaPlayer.SEEK_CLOSEST)
+                    } else {
+                        mp.seekTo(targetMs.toInt())
+                    }
                 }
-            }
-        } catch (_: Exception) {}
+            } catch (_: Exception) {}
+        } else {
+            pendingSeekMs = targetMs
+        }
+        persistLastTrack(force = true)
     }
 
     fun setVolume(vol: Float) {
@@ -506,13 +637,15 @@ class AuraAudioPlayer(private val context: Context) {
     private fun applyVolume() {
         try {
             val boost = _state.value.volumeBoostPercent / 100f
-            val finalVol = (_state.value.volume * boost).coerceIn(0f, 1f)
+            val baseVol = (_state.value.volume * boost).coerceIn(0f, 1f)
+            val finalVol = if (isDucked) (baseVol * 0.25f).coerceIn(0.05f, 1f) else baseVol
             mediaPlayer?.setVolume(finalVol, finalVol)
         } catch (_: Exception) {}
     }
 
     fun setPlaybackSpeed(speed: Float) {
         _state.update { it.copy(playbackSpeed = speed) }
+        if (!isPlayerPrepared) return
         try {
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
                 mediaPlayer?.let {
@@ -617,6 +750,10 @@ class AuraAudioPlayer(private val context: Context) {
     }
 
     fun release() {
+        playGeneration++
+        isPlayerPrepared = false
+        pendingSeekMs = -1L
+        persistLastTrack(force = true)
         progressJob?.cancel()
         sleepTimerJob?.cancel()
         abandonAudioFocus()

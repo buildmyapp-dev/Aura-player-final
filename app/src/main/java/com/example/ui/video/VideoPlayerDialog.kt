@@ -50,6 +50,7 @@ import androidx.compose.material.icons.filled.Equalizer
 import androidx.compose.material.icons.filled.FitScreen
 import androidx.compose.material.icons.filled.Forward10
 import androidx.compose.material.icons.filled.Fullscreen
+import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Pause
@@ -101,6 +102,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import com.example.data.model.DEFAULT_EQUALIZER_PRESETS
 import com.example.data.model.EqualizerPreset
 import com.example.data.model.MediaItem
+import com.example.ui.theme.LocalAuraPalette
 import com.example.ui.theme.AmberNeon
 import com.example.ui.theme.BorderSubtle
 import com.example.ui.theme.CyanNeon
@@ -204,11 +206,13 @@ fun VideoPlayerDialog(
     videoQueue: List<MediaItem> = listOf(video),
     onSelectVideo: (MediaItem) -> Unit = {},
     onClose: () -> Unit,
-    onSaveProgress: (String, Long) -> Unit = { _, _ -> }
+    onSaveProgress: (String, Long) -> Unit = { _, _ -> },
+    onPlayAsAudio: ((MediaItem, List<MediaItem>, Float) -> Unit)? = null
 ) {
     val context = LocalContext.current
     val configuration = LocalConfiguration.current
     val scope = rememberCoroutineScope()
+    val palette = LocalAuraPalette.current
     val audioManager = remember { context.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
     val activity = context as? Activity
 
@@ -712,11 +716,50 @@ fun VideoPlayerDialog(
                         )
                     }
 
-                    // Top-Right Essential Controls: Speed (1X) + Audio/Equalizer
+                    // Top-Right Essential Controls: Play as Audio + Speed (1X) + Audio/Equalizer
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
+                        if (onPlayAsAudio != null) {
+                            Surface(
+                                shape = RoundedCornerShape(9.dp),
+                                color = palette.primaryAccent.copy(alpha = 0.2f),
+                                border = BorderStroke(1.dp, palette.primaryAccent.copy(alpha = 0.65f)),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(9.dp))
+                                    .clickable {
+                                        val posSec = (currentPositionMs / 1000f).coerceAtLeast(0f)
+                                        onSaveProgress(video.id, posSec.toLong())
+                                        runCatching { videoEqualizer?.release() }
+                                        videoEqualizer = null
+                                        runCatching { videoViewInstance?.stopPlayback() }
+                                        activeMediaPlayer = null
+                                        onPlayAsAudio(video, effectiveQueue, posSec)
+                                    }
+                                    .testTag("video_play_as_audio_button")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Headphones,
+                                        contentDescription = "Play as Audio",
+                                        tint = palette.primaryAccent,
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                    Text(
+                                        text = "Audio",
+                                        color = Color.White,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                        }
+
                         // Speed Pill Button (1X / selectable speeds)
                         Surface(
                             shape = RoundedCornerShape(9.dp),
@@ -1034,8 +1077,8 @@ fun VideoPlayerDialog(
         if (showSpeedModal) {
             AlertDialog(
                 onDismissRequest = { showSpeedModal = false },
-                containerColor = SurfaceElevated,
-                title = { Text("Playback Speed", color = TextPrimary, fontWeight = FontWeight.Bold) },
+                containerColor = palette.surfaceElevated,
+                title = { Text("Playback Speed", color = palette.textPrimary, fontWeight = FontWeight.Bold) },
                 text = {
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1046,8 +1089,8 @@ fun VideoPlayerDialog(
                             val selected = playbackSpeed == spd
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
-                                color = if (selected) AmberNeon else SurfaceDark,
-                                border = BorderStroke(1.dp, if (selected) AmberNeon else BorderSubtle),
+                                color = if (selected) AmberNeon else palette.surface,
+                                border = BorderStroke(1.dp, if (selected) AmberNeon else palette.borderSubtle),
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(12.dp))
                                     .clickable {
@@ -1059,7 +1102,7 @@ fun VideoPlayerDialog(
                             ) {
                                 Text(
                                     text = VideoPlaybackMath.formatSpeedChip(spd),
-                                    color = if (selected) ObsidianBg else TextPrimary,
+                                    color = if (selected) Color(0xFF0A0F1A) else palette.textPrimary,
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Bold,
                                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp)
@@ -1070,7 +1113,7 @@ fun VideoPlayerDialog(
                 },
                 confirmButton = {
                     TextButton(onClick = { showSpeedModal = false }) {
-                        Text("Close", color = CyanNeon)
+                        Text("Close", color = palette.primaryAccent)
                     }
                 }
             )
@@ -1080,8 +1123,8 @@ fun VideoPlayerDialog(
         if (showEqualizerModal) {
             AlertDialog(
                 onDismissRequest = { showEqualizerModal = false },
-                containerColor = SurfaceElevated,
-                title = { Text("Audio & Equalizer", color = TextPrimary, fontWeight = FontWeight.Bold) },
+                containerColor = palette.surfaceElevated,
+                title = { Text("Audio & Equalizer", color = palette.textPrimary, fontWeight = FontWeight.Bold) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         // Volume & Mute control
@@ -1109,7 +1152,7 @@ fun VideoPlayerDialog(
                                 }
                                 Text(
                                     text = if (isMuted) "Muted" else "Volume ${(volume * 100).toInt()}%",
-                                    color = TextPrimary,
+                                    color = palette.textPrimary,
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.SemiBold
                                 )
@@ -1125,15 +1168,15 @@ fun VideoPlayerDialog(
                                 applyMuteToMediaPlayer(activeMediaPlayer, isMuted)
                             },
                             colors = SliderDefaults.colors(
-                                thumbColor = CyanNeon,
-                                activeTrackColor = CyanNeon,
-                                inactiveTrackColor = BorderSubtle
+                                thumbColor = palette.primaryAccent,
+                                activeTrackColor = palette.primaryAccent,
+                                inactiveTrackColor = palette.borderSubtle
                             )
                         )
 
                         Text(
                             text = "Equalizer Presets",
-                            color = TextSecondary,
+                            color = palette.textSecondary,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -1145,10 +1188,10 @@ fun VideoPlayerDialog(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clip(RoundedCornerShape(10.dp))
-                                        .background(if (selected) CyanNeon.copy(alpha = 0.2f) else SurfaceDark)
+                                        .background(if (selected) palette.primaryAccent.copy(alpha = 0.2f) else palette.surface)
                                         .border(
                                             1.dp,
-                                            if (selected) CyanNeon else BorderSubtle,
+                                            if (selected) palette.primaryAccent else palette.borderSubtle,
                                             RoundedCornerShape(10.dp)
                                         )
                                         .clickable {
@@ -1162,7 +1205,7 @@ fun VideoPlayerDialog(
                                 ) {
                                     Text(
                                         text = preset.name,
-                                        color = if (selected) CyanNeon else TextPrimary,
+                                        color = if (selected) palette.primaryAccent else palette.textPrimary,
                                         fontSize = 13.sp,
                                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
                                     )
@@ -1170,7 +1213,7 @@ fun VideoPlayerDialog(
                                         Icon(
                                             imageVector = Icons.Default.Check,
                                             contentDescription = null,
-                                            tint = CyanNeon,
+                                            tint = palette.primaryAccent,
                                             modifier = Modifier.size(18.dp)
                                         )
                                     }
@@ -1181,7 +1224,7 @@ fun VideoPlayerDialog(
                 },
                 confirmButton = {
                     TextButton(onClick = { showEqualizerModal = false }) {
-                        Text("Done", color = CyanNeon)
+                        Text("Done", color = palette.primaryAccent)
                     }
                 }
             )

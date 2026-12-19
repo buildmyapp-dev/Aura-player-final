@@ -226,7 +226,7 @@ fun MoreScreen(
             MoreDetailSection.APPEARANCE_CONTROLS -> {
                 MoreDetailScaffold(
                     title = "Appearance, Themes & Bubble",
-                    subtitle = "15 themes, animated UI cursor & floating music orb",
+                    subtitle = "${AppTheme.entries.size} themes, custom photo & floating music orb",
                     onBack = { onSelectDetailSection(null) }
                 ) {
                     AppearanceAndControlsSettingsSection(
@@ -603,6 +603,25 @@ fun MoreScreen(
         ThemeChangerDialog(
             currentTheme = uiSettings.selectedTheme,
             reducedMotion = uiSettings.reducedMotion,
+            customBgImagePath = uiSettings.customBgImagePath,
+            customBgDimOpacity = uiSettings.customBgDimOpacity,
+            customBgScaleMode = uiSettings.customBgScaleMode,
+            customBgOffsetX = uiSettings.customBgOffsetX,
+            customBgOffsetY = uiSettings.customBgOffsetY,
+            customBgRevision = uiSettings.customBgRevision,
+            onCustomBgSaved = { savedPath ->
+                preferences.setCustomBgImagePath(savedPath)
+                AuraHaptics.performSettingChanged(view, context, uiSettings.hapticFeedbackEnabled)
+            },
+            onCustomBgDimChange = { opacity -> preferences.setCustomBgDimOpacity(opacity) },
+            onCustomBgScaleModeChange = { mode -> preferences.setCustomBgScaleMode(mode) },
+            onCustomBgOffsetChange = { x, y -> preferences.setCustomBgOffset(x, y) },
+            onCustomBgRemove = {
+                preferences.clearCustomBackground()
+                if (uiSettings.selectedTheme == AppTheme.CUSTOM_PHOTO) {
+                    onSelectTheme(AppTheme.CYBERPUNK_NEON)
+                }
+            },
             onPreviewThemeChanged = onPreviewThemeChanged,
             onApplyTheme = { newTheme ->
                 onSelectTheme(newTheme)

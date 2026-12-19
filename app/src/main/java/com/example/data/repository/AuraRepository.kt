@@ -22,9 +22,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -68,17 +70,26 @@ class AuraRepository(private val context: Context) {
     private val scanMutex = Mutex()
 
     val allMedia: Flow<List<MediaItem>> = mediaDao.getAllMedia()
-    val audioTracks: Flow<List<MediaItem>> = mediaDao.getMediaByType("audio")
-    val favoriteAudioTracks: Flow<List<MediaItem>> = mediaDao.getFavoriteAudio()
-    val videos: Flow<List<MediaItem>> = mediaDao.getMediaByType("video")
+    val audioTracks: StateFlow<List<MediaItem>> = mediaDao.getMediaByType("audio")
+        .stateIn(repoScope, SharingStarted.Eagerly, emptyList())
+    val favoriteAudioTracks: StateFlow<List<MediaItem>> = mediaDao.getFavoriteAudio()
+        .stateIn(repoScope, SharingStarted.Eagerly, emptyList())
+    val videos: StateFlow<List<MediaItem>> = mediaDao.getMediaByType("video")
+        .stateIn(repoScope, SharingStarted.Eagerly, emptyList())
     val allVaultItems: Flow<List<VaultItem>> = vaultDao.getAllVaultItems()
     val allNotes: Flow<List<NoteItem>> = noteDao.getAllNotes()
-    val allPlaylists: Flow<List<PlaylistEntity>> = playlistDao.getAllPlaylists()
-    val allPlaylistTracks: Flow<List<PlaylistTrackCrossRef>> = playlistDao.getAllPlaylistTracks()
-    val allCustomLabels: Flow<List<CustomLabelEntity>> = customLabelDao.getAllCustomLabels()
+    val allPlaylists: StateFlow<List<PlaylistEntity>> = playlistDao.getAllPlaylists()
+        .stateIn(repoScope, SharingStarted.Eagerly, emptyList())
+    val allPlaylistTracks: StateFlow<List<PlaylistTrackCrossRef>> = playlistDao.getAllPlaylistTracks()
+        .stateIn(repoScope, SharingStarted.Eagerly, emptyList())
+    val allCustomLabels: StateFlow<List<CustomLabelEntity>> = customLabelDao.getAllCustomLabels()
+        .stateIn(repoScope, SharingStarted.Eagerly, emptyList())
     val allHisabCustomers: Flow<List<HisabCustomerEntity>> = hisabDao.getAllCustomers()
     val allHisabTransactions: Flow<List<HisabTransactionEntity>> = hisabDao.getAllTransactions()
     val allHisabReminders: Flow<List<HisabReminderEntity>> = hisabDao.getAllReminders()
+
+    private val _hasLoadedCachedAudio = MutableStateFlow(false)
+    val hasLoadedCachedAudio: StateFlow<Boolean> = _hasLoadedCachedAudio.asStateFlow()
 
     private val _scanStatus = MutableStateFlow(MediaScanStatus())
     val scanStatus: StateFlow<MediaScanStatus> = _scanStatus.asStateFlow()
@@ -89,7 +100,17 @@ class AuraRepository(private val context: Context) {
     init {
         repoScope.launch {
             try {
-                mediaDao.deleteSampleAndLegacyCameraMedia()
+                // Immediately mark cache loaded once Room returns snapshot (no waiting for MediaStore scan!)
+                mediaDao.getMediaByType("audio").first()
+                _hasLoadedCachedAudio.value = true
+            } catch (e: Exception) {
+                Log.w("AuraRepository", "Initial cache warm warning: ${e.message}")
+                _hasLoadedCachedAudio.value = true
+            }
+            try {
+                if (mediaDao.countSampleAndLegacyCameraMedia() > 0) {
+                    mediaDao.deleteSampleAndLegacyCameraMedia()
+                }
             } catch (e: Exception) {
                 Log.w("AuraRepository", "Cleanup warning: ${e.message}")
             }
@@ -117,11 +138,19 @@ class AuraRepository(private val context: Context) {
             var errorMessage: String? = null
 
             try {
-                mediaDao.deleteSampleAndLegacyCameraMedia()
+                if (mediaDao.countSampleAndLegacyCameraMedia() > 0) {
+                    mediaDao.deleteSampleAndLegacyCameraMedia()
+                }
 
                 val existingMedia = mediaDao.getAllMediaSnapshot()
                 val existingById = existingMedia.associateBy { it.id }
                 val existingByUri = existingMedia.associateBy { it.uri }
+                // Unique fingerprint fallback preserves favorites/position when a file is moved or renamed
+                val existingAudioByFingerprint = existingMedia
+                    .filter { it.type == "audio" && it.size > 0L && it.duration > 0L }
+                    .groupBy { audioFingerprint(it.size, it.duration, it.format) }
+                    .filterValues { it.size == 1 }
+                    .mapValues { it.value.first() }
 
                 val lockedVaultItems = vaultDao.getAllVaultItemsSnapshot()
                 val lockedMediaIds = lockedVaultItems.mapNotNull { it.originalMediaId }.toSet()
@@ -137,6 +166,7 @@ class AuraRepository(private val context: Context) {
                     scanAudioFromMediaStore(
                         existingById = existingById,
                         existingByUri = existingByUri,
+                        existingByFingerprint = existingAudioByFingerprint,
                         outMap = discoveredAudio
                     )
                     audioCount = discoveredAudio.size
@@ -158,8 +188,15 @@ class AuraRepository(private val context: Context) {
                     addAll(discoveredVideo.values)
                 }
 
-                if (merged.isNotEmpty()) {
-                    mediaDao.insertAll(merged)
+                // Diff-based upsert: only write new or actually modified rows to prevent unnecessary UI flicker
+                val toUpsert = merged.filter { item ->
+                    val prev = existingById[item.id]
+                    prev == null || hasMediaChanged(prev, item)
+                }
+                if (toUpsert.isNotEmpty()) {
+                    toUpsert.chunked(250).forEach { chunk ->
+                        mediaDao.insertAll(chunk)
+                    }
                 }
 
                 val staleIds = mutableListOf<String>()
@@ -180,6 +217,7 @@ class AuraRepository(private val context: Context) {
                         mediaDao.deleteByIds(chunk)
                     }
                 }
+                _hasLoadedCachedAudio.value = true
             } catch (se: SecurityException) {
                 Log.w("AuraRepository", "Media scan security exception: ${se.message}")
                 errorMessage = "Storage permission is required to scan device media."
@@ -203,6 +241,7 @@ class AuraRepository(private val context: Context) {
     private fun scanAudioFromMediaStore(
         existingById: Map<String, MediaItem>,
         existingByUri: Map<String, MediaItem>,
+        existingByFingerprint: Map<String, MediaItem>,
         outMap: LinkedHashMap<String, MediaItem>
     ) {
         val audioUri: Uri = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
@@ -295,14 +334,22 @@ class AuraRepository(private val context: Context) {
                 val format = resolveFormat(rawDisplayName, mimeType, "MP3")
 
                 val itemId = "device-audio-$id"
-                val previous = existingById[itemId] ?: existingByUri[contentUri]
+                val durationSec = (durationMs / 1000L).coerceAtLeast(0L)
+                val fingerprint = if (sizeBytes > 0L && durationSec > 0L) {
+                    audioFingerprint(sizeBytes, durationSec, format)
+                } else {
+                    null
+                }
+                val previous = existingById[itemId]
+                    ?: existingByUri[contentUri]
+                    ?: (fingerprint?.let { existingByFingerprint[it] })
 
                 outMap[contentUri] = MediaItem(
                     id = itemId,
                     name = cleanTitle,
                     type = "audio",
                     size = sizeBytes,
-                    duration = (durationMs / 1000L).coerceAtLeast(0L),
+                    duration = durationSec,
                     uri = contentUri,
                     folder = folderName,
                     format = format,
@@ -951,5 +998,24 @@ class AuraRepository(private val context: Context) {
         )
         private val RAW_CAMERA_DATE_EXTRACT = Regex("(\\d{8})[-_ ](\\d{4,6})")
         private val RAW_DIGITS_ONLY_REGEX = Regex("^\\d{6,}$")
+
+        fun audioFingerprint(sizeBytes: Long, durationSec: Long, format: String): String =
+            "${sizeBytes}_${durationSec}_${format.uppercase(Locale.ROOT)}"
+
+        fun hasMediaChanged(old: MediaItem, new: MediaItem): Boolean {
+            return old.name != new.name ||
+                old.type != new.type ||
+                old.size != new.size ||
+                old.duration != new.duration ||
+                old.uri != new.uri ||
+                old.folder != new.folder ||
+                old.format != new.format ||
+                old.artist != new.artist ||
+                old.album != new.album ||
+                old.bitrate != new.bitrate ||
+                old.addedAt != new.addedAt ||
+                old.isFavorite != new.isFavorite ||
+                old.lastPlayedPosition != new.lastPlayedPosition
+        }
     }
 }

@@ -277,7 +277,8 @@ enum class AppTheme(
     MATRIX_GREEN("Matrix Green", "Phosphor green digital rain", "Matrix"),
     ROSE_GOLD("Rose Gold", "Blush metallic & warm plum", "Rose"),
     HOLOGRAPHIC("Holographic", "Iridescent prism shimmer", "Holo"),
-    DEEP_SPACE("Deep Space", "Infinite cosmos & pulsar rings", "Space");
+    DEEP_SPACE("Deep Space", "Infinite cosmos & pulsar rings", "Space"),
+    CUSTOM_PHOTO("Custom Photo", "Your personal gallery background", "Custom");
 
     companion object {
         val simplePresets: List<AppTheme>
@@ -297,7 +298,7 @@ enum class AppTheme(
                 "DARK_SHADOW" -> PURPLE_GALAXY
                 "GALAXY_ANIME" -> DEEP_SPACE
                 "ELECTRIC_AURA" -> OCEAN_BLUE
-                "CUSTOM" -> AMOLED_BLACK
+                "CUSTOM" -> CUSTOM_PHOTO
                 else -> CYBERPUNK_NEON
             }
         }

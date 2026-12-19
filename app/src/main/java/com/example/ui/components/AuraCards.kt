@@ -59,6 +59,7 @@ fun AuraPremiumCard(
     accentColor: Color = CyanNeon,
     isHighlighted: Boolean = false,
     showBottomAccentStrip: Boolean = false,
+    trackCursorTarget: Boolean = true,
     cornerRadius: Dp = 16.dp,
     contentPadding: PaddingValues = PaddingValues(14.dp),
     onClick: (() -> Unit)? = null,
@@ -115,7 +116,10 @@ fun AuraPremiumCard(
 
     Box(
         modifier = modifier
-            .registerCursorTraceTarget(cornerRadiusDp = cornerRadius)
+            .then(
+                if (trackCursorTarget) Modifier.registerCursorTraceTarget(cornerRadiusDp = cornerRadius)
+                else Modifier
+            )
             .shadow(
                 elevation = if (palette.isLight) 2.dp else if (isHighlighted) 6.dp else 3.dp,
                 shape = shape,

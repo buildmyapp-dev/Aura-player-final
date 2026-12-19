@@ -7,31 +7,113 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import com.example.data.model.AppTheme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * Renders distinct, GPU-friendly ambient backdrops for all 15 Aura Player themes.
+ * Renders distinct, GPU-friendly ambient backdrops for all Aura Player themes,
+ * including a user-uploaded custom photo with crop/fit/center scaling, pan offset, and dimming scrim.
  * Automatically freezes ambient drift when [animate] is false (reduced motion or static preview).
  */
 @Composable
 fun ThemeBackdrop(
     theme: AppTheme,
     modifier: Modifier = Modifier,
-    animate: Boolean = true
+    animate: Boolean = true,
+    customBgImagePath: String? = null,
+    customBgDimOpacity: Float = CustomBackgroundStorage.DEFAULT_DIM_OPACITY,
+    customBgScaleMode: String = "FILL",
+    customBgOffsetX: Float = 0.5f,
+    customBgOffsetY: Float = 0.5f,
+    customBgRevision: Long = 0L
 ) {
     val palette = AuraThemePalettes.paletteFor(theme)
+
+    if (theme == AppTheme.CUSTOM_PHOTO) {
+        val customBitmap by produceState<ImageBitmap?>(
+            initialValue = null,
+            key1 = customBgImagePath,
+            key2 = customBgRevision
+        ) {
+            value = withContext(Dispatchers.IO) {
+                CustomBackgroundStorage.loadBitmap(customBgImagePath)?.asImageBitmap()
+            }
+        }
+        val clampedDim = CustomBackgroundStorage.clampDimOpacity(customBgDimOpacity)
+        val clampedX = CustomBackgroundStorage.clampOffset(customBgOffsetX)
+        val clampedY = CustomBackgroundStorage.clampOffset(customBgOffsetY)
+        val contentScale = when (CustomBgScaleMode.fromStored(customBgScaleMode)) {
+            CustomBgScaleMode.FILL -> ContentScale.Crop
+            CustomBgScaleMode.FIT -> ContentScale.Fit
+            CustomBgScaleMode.CENTER -> ContentScale.Inside
+        }
+        val alignment = BiasAlignment(
+            horizontalBias = (clampedX * 2f - 1f).coerceIn(-1f, 1f),
+            verticalBias = (clampedY * 2f - 1f).coerceIn(-1f, 1f)
+        )
+
+        Box(
+            modifier = modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(listOf(palette.bgTop, palette.bgMid, palette.bgBottom))
+                )
+        ) {
+            val loaded = customBitmap
+            if (loaded != null) {
+                Image(
+                    bitmap = loaded,
+                    contentDescription = "Custom background photo",
+                    contentScale = contentScale,
+                    alignment = alignment,
+                    modifier = Modifier.fillMaxSize()
+                )
+                if (clampedDim > 0f) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Color.Black.copy(alpha = clampedDim))
+                    )
+                }
+            } else {
+                // Fallback subtle ambient glow if no custom image has been uploaded yet
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            listOf(palette.primaryAccent.copy(alpha = 0.14f), Color.Transparent),
+                            center = Offset(size.width * 0.5f, size.height * 0.35f),
+                            radius = size.width * 0.7f
+                        ),
+                        radius = size.width * 0.7f,
+                        center = Offset(size.width * 0.5f, size.height * 0.35f)
+                    )
+                }
+            }
+        }
+        return
+    }
+
     val phase = if (animate) {
         val transition = rememberInfiniteTransition(label = "backdrop_anim")
         val value by transition.animateFloat(
@@ -386,6 +468,10 @@ fun ThemeBackdrop(
                         center = Offset(sx, sy)
                     )
                 }
+            }
+
+            AppTheme.CUSTOM_PHOTO -> {
+                // Handled above before Canvas fallback
             }
         }
     }

@@ -42,18 +42,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.model.PlaylistEntity
-import com.example.ui.theme.BorderSubtle
-import com.example.ui.theme.CyanBright
-import com.example.ui.theme.CyanNeon
-import com.example.ui.theme.EmeraldNeon
-import com.example.ui.theme.ObsidianBg
-import com.example.ui.theme.RoseNeon
-import com.example.ui.theme.SurfaceDark
-import com.example.ui.theme.SurfaceElevated
-import com.example.ui.theme.TextPrimary
-import com.example.ui.theme.TextSecondary
-import com.example.ui.theme.TextTertiary
-import com.example.ui.theme.VioletNeon
+import com.example.ui.theme.LocalAuraPalette
 
 /**
  * Reusable safe custom display label editor for Music tracks, Videos, Folders, Artists, and Albums.
@@ -69,24 +58,25 @@ fun EditCustomLabelDialog(
     onResetToDefault: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val palette = LocalAuraPalette.current
     var titleInput by remember { mutableStateOf(currentCustomTitle ?: originalTitle) }
     var noteInput by remember { mutableStateOf(currentNote) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = SurfaceElevated,
+        containerColor = palette.surfaceElevated,
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.Edit, contentDescription = null, tint = CyanNeon, modifier = Modifier.size(20.dp))
+                Icon(Icons.Default.Edit, contentDescription = null, tint = palette.primaryAccent, modifier = Modifier.size(20.dp))
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("Edit $entityTypeLabel Label", color = TextPrimary, fontWeight = FontWeight.Bold)
+                Text("Edit $entityTypeLabel Label", color = palette.textPrimary, fontWeight = FontWeight.Bold)
             }
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
                     text = "Original: $originalTitle",
-                    color = TextTertiary,
+                    color = palette.textTertiary,
                     fontSize = 11.sp,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
@@ -98,12 +88,12 @@ fun EditCustomLabelDialog(
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = CyanNeon,
-                        unfocusedBorderColor = BorderSubtle,
-                        focusedContainerColor = SurfaceDark,
-                        unfocusedContainerColor = SurfaceDark,
-                        focusedTextColor = TextPrimary,
-                        unfocusedTextColor = TextPrimary
+                        focusedBorderColor = palette.primaryAccent,
+                        unfocusedBorderColor = palette.borderSubtle,
+                        focusedContainerColor = palette.surface,
+                        unfocusedContainerColor = palette.surface,
+                        focusedTextColor = palette.textPrimary,
+                        unfocusedTextColor = palette.textPrimary
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -116,18 +106,18 @@ fun EditCustomLabelDialog(
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = VioletNeon,
-                        unfocusedBorderColor = BorderSubtle,
-                        focusedContainerColor = SurfaceDark,
-                        unfocusedContainerColor = SurfaceDark,
-                        focusedTextColor = TextPrimary,
-                        unfocusedTextColor = TextPrimary
+                        focusedBorderColor = palette.secondaryAccent,
+                        unfocusedBorderColor = palette.borderSubtle,
+                        focusedContainerColor = palette.surface,
+                        unfocusedContainerColor = palette.surface,
+                        focusedTextColor = palette.textPrimary,
+                        unfocusedTextColor = palette.textPrimary
                     ),
                     modifier = Modifier.fillMaxWidth()
                 )
                 Text(
                     text = "Saved locally in Aura Player. Your device's original media file stays untouched.",
-                    color = TextTertiary,
+                    color = palette.textTertiary,
                     fontSize = 10.sp,
                     lineHeight = 14.sp
                 )
@@ -136,7 +126,7 @@ fun EditCustomLabelDialog(
         confirmButton = {
             Button(
                 onClick = { onSave(titleInput.trim(), noteInput.trim()) },
-                colors = ButtonDefaults.buttonColors(containerColor = CyanNeon, contentColor = ObsidianBg),
+                colors = ButtonDefaults.buttonColors(containerColor = palette.primaryAccent, contentColor = palette.onAccent),
                 modifier = Modifier.testTag("edit_custom_label_save_button")
             ) {
                 Text("Save", fontWeight = FontWeight.Bold)
@@ -146,11 +136,11 @@ fun EditCustomLabelDialog(
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (currentCustomTitle != null) {
                     TextButton(onClick = onResetToDefault) {
-                        Text("Reset", color = RoseNeon, fontWeight = FontWeight.SemiBold)
+                        Text("Reset", color = palette.error, fontWeight = FontWeight.SemiBold)
                     }
                 }
                 TextButton(onClick = onDismiss) {
-                    Text("Cancel", color = TextSecondary)
+                    Text("Cancel", color = palette.textSecondary)
                 }
             }
         }
@@ -163,16 +153,17 @@ fun CreateOrEditPlaylistDialog(
     onSave: (name: String, description: String) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val palette = LocalAuraPalette.current
     var name by remember { mutableStateOf(existingPlaylist?.name ?: "") }
     var description by remember { mutableStateOf(existingPlaylist?.description ?: "") }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = SurfaceElevated,
+        containerColor = palette.surfaceElevated,
         title = {
             Text(
                 text = if (existingPlaylist == null) "Create Playlist" else "Edit Playlist",
-                color = TextPrimary,
+                color = palette.textPrimary,
                 fontWeight = FontWeight.Bold
             )
         },
@@ -186,12 +177,12 @@ fun CreateOrEditPlaylistDialog(
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = CyanNeon,
-                        unfocusedBorderColor = BorderSubtle,
-                        focusedContainerColor = SurfaceDark,
-                        unfocusedContainerColor = SurfaceDark,
-                        focusedTextColor = TextPrimary,
-                        unfocusedTextColor = TextPrimary
+                        focusedBorderColor = palette.primaryAccent,
+                        unfocusedBorderColor = palette.borderSubtle,
+                        focusedContainerColor = palette.surface,
+                        unfocusedContainerColor = palette.surface,
+                        focusedTextColor = palette.textPrimary,
+                        unfocusedTextColor = palette.textPrimary
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -204,12 +195,12 @@ fun CreateOrEditPlaylistDialog(
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = VioletNeon,
-                        unfocusedBorderColor = BorderSubtle,
-                        focusedContainerColor = SurfaceDark,
-                        unfocusedContainerColor = SurfaceDark,
-                        focusedTextColor = TextPrimary,
-                        unfocusedTextColor = TextPrimary
+                        focusedBorderColor = palette.secondaryAccent,
+                        unfocusedBorderColor = palette.borderSubtle,
+                        focusedContainerColor = palette.surface,
+                        unfocusedContainerColor = palette.surface,
+                        focusedTextColor = palette.textPrimary,
+                        unfocusedTextColor = palette.textPrimary
                     ),
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -221,7 +212,7 @@ fun CreateOrEditPlaylistDialog(
                     if (name.isNotBlank()) onSave(name.trim(), description.trim())
                 },
                 enabled = name.isNotBlank(),
-                colors = ButtonDefaults.buttonColors(containerColor = EmeraldNeon, contentColor = ObsidianBg),
+                colors = ButtonDefaults.buttonColors(containerColor = palette.primaryAccent, contentColor = palette.onAccent),
                 modifier = Modifier.testTag("playlist_save_button")
             ) {
                 Text(if (existingPlaylist == null) "Create" else "Save", fontWeight = FontWeight.Bold)
@@ -229,7 +220,7 @@ fun CreateOrEditPlaylistDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel", color = TextSecondary)
+                Text("Cancel", color = palette.textSecondary)
             }
         }
     )
@@ -243,15 +234,16 @@ fun AddToPlaylistDialog(
     onCreateNewAndAdd: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val palette = LocalAuraPalette.current
     var quickName by remember { mutableStateOf("") }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = SurfaceElevated,
+        containerColor = palette.surfaceElevated,
         title = {
             Column {
-                Text("Add to Playlist", color = TextPrimary, fontWeight = FontWeight.Bold)
-                Text(trackName, color = CyanBright, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("Add to Playlist", color = palette.textPrimary, fontWeight = FontWeight.Bold)
+                Text(trackName, color = palette.primaryAccent, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         },
         text = {
@@ -264,15 +256,15 @@ fun AddToPlaylistDialog(
                 if (playlists.isEmpty()) {
                     Text(
                         text = "No playlists yet. Create one below to add this song.",
-                        color = TextSecondary,
+                        color = palette.textSecondary,
                         fontSize = 12.sp
                     )
                 } else {
                     playlists.forEach { pl ->
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = SurfaceDark,
-                            border = BorderStroke(1.dp, BorderSubtle),
+                            color = palette.surface,
+                            border = BorderStroke(1.dp, palette.borderSubtle),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(12.dp))
@@ -282,12 +274,12 @@ fun AddToPlaylistDialog(
                                 modifier = Modifier.padding(12.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(Icons.AutoMirrored.Filled.QueueMusic, null, tint = CyanNeon, modifier = Modifier.size(18.dp))
+                                Icon(Icons.AutoMirrored.Filled.QueueMusic, null, tint = palette.primaryAccent, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Column {
-                                    Text(pl.name, color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                    Text(pl.name, color = palette.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                                     if (pl.description.isNotBlank()) {
-                                        Text(pl.description, color = TextTertiary, fontSize = 11.sp, maxLines = 1)
+                                        Text(pl.description, color = palette.textTertiary, fontSize = 11.sp, maxLines = 1)
                                     }
                                 }
                             }
@@ -304,19 +296,19 @@ fun AddToPlaylistDialog(
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = EmeraldNeon,
-                        unfocusedBorderColor = BorderSubtle,
-                        focusedContainerColor = SurfaceDark,
-                        unfocusedContainerColor = SurfaceDark,
-                        focusedTextColor = TextPrimary,
-                        unfocusedTextColor = TextPrimary
+                        focusedBorderColor = palette.success,
+                        unfocusedBorderColor = palette.borderSubtle,
+                        focusedContainerColor = palette.surface,
+                        unfocusedContainerColor = palette.surface,
+                        focusedTextColor = palette.textPrimary,
+                        unfocusedTextColor = palette.textPrimary
                     ),
                     modifier = Modifier.fillMaxWidth()
                 )
                 if (quickName.isNotBlank()) {
                     Button(
                         onClick = { onCreateNewAndAdd(quickName.trim()) },
-                        colors = ButtonDefaults.buttonColors(containerColor = EmeraldNeon, contentColor = ObsidianBg),
+                        colors = ButtonDefaults.buttonColors(containerColor = palette.success, contentColor = palette.onAccent),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Icon(Icons.Default.Add, null, modifier = Modifier.size(16.dp))
@@ -328,7 +320,7 @@ fun AddToPlaylistDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Close", color = TextSecondary)
+                Text("Close", color = palette.textSecondary)
             }
         }
     )
@@ -341,14 +333,15 @@ fun GroupDetailsDialog(
     rows: List<Pair<String, String>>,
     onDismiss: () -> Unit
 ) {
+    val palette = LocalAuraPalette.current
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = SurfaceElevated,
+        containerColor = palette.surfaceElevated,
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 AuraAccentStrip(color = accent, height = 20.dp)
                 Spacer(modifier = Modifier.width(8.dp))
-                Text(title, color = TextPrimary, fontWeight = FontWeight.Bold)
+                Text(title, color = palette.textPrimary, fontWeight = FontWeight.Bold)
             }
         },
         text = {
@@ -358,11 +351,11 @@ fun GroupDetailsDialog(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text(k, color = TextSecondary, fontSize = 12.sp)
+                        Text(k, color = palette.textSecondary, fontSize = 12.sp)
                         Spacer(modifier = Modifier.width(12.dp))
                         Text(
                             text = v,
-                            color = TextPrimary,
+                            color = palette.textPrimary,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 2,
@@ -374,7 +367,7 @@ fun GroupDetailsDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Close", color = CyanNeon, fontWeight = FontWeight.Bold)
+                Text("Close", color = palette.primaryAccent, fontWeight = FontWeight.Bold)
             }
         }
     )

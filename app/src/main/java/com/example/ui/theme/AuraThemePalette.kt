@@ -20,6 +20,10 @@ data class AuraPalette(
     val textSecondary: Color = Color(0xFFA0AEC0),
     val textTertiary: Color = Color(0xFF718096),
     val onAccent: Color = Color(0xFF060911),
+    val cardBg: Color = surface,
+    val divider: Color = borderSubtle,
+    val error: Color = RoseNeon,
+    val success: Color = EmeraldNeon,
     val isLight: Boolean = false
 )
 
@@ -330,6 +334,27 @@ object AuraThemePalettes {
             secondaryAccent = Color(0xFF818CF8),
             tertiaryAccent = Color(0xFF22D3EE),
             borderSubtle = Color(0xFF212D54)
+        )
+
+        AppTheme.CUSTOM_PHOTO -> AuraPalette(
+            bgTop = Color(0xFF070A12),
+            bgMid = Color(0xFF0B101B),
+            bgBottom = Color(0xFF05070D),
+            surface = Color(0xCC0D1320),
+            surfaceElevated = Color(0xE0141D2F),
+            primaryAccent = Color(0xFF22D3EE),
+            secondaryAccent = Color(0xFFA78BFA),
+            tertiaryAccent = Color(0xFF38BDF8),
+            borderSubtle = Color(0x6694A3B8),
+            textPrimary = Color(0xFFF8FAFC),
+            textSecondary = Color(0xFFCBD5E1),
+            textTertiary = Color(0xFF94A3B8),
+            onAccent = Color(0xFF041016),
+            cardBg = Color(0xB80E1525),
+            divider = Color(0x4D94A3B8),
+            error = Color(0xFFFB7185),
+            success = Color(0xFF34D399),
+            isLight = false
         )
     }
 }

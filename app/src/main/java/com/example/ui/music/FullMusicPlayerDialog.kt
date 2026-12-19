@@ -47,12 +47,14 @@ import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -79,6 +81,7 @@ import androidx.compose.ui.unit.sp
 import com.example.data.model.DEFAULT_EQUALIZER_PRESETS
 import com.example.data.model.PlayerTemplate
 import com.example.player.AuraAudioPlayer
+import com.example.ui.components.SongArtworkImage
 import com.example.ui.theme.AmberNeon
 import com.example.ui.theme.BorderSubtle
 import com.example.ui.theme.CyanBright
@@ -88,6 +91,8 @@ import com.example.ui.theme.ObsidianBg
 import com.example.ui.theme.RoseNeon
 import com.example.ui.theme.SurfaceDark
 import com.example.ui.theme.SurfaceElevated
+import com.example.data.model.MediaItem
+import com.example.ui.theme.LocalAuraPalette
 import com.example.ui.theme.VioletNeon
 import java.util.Locale
 import kotlin.math.cos
@@ -96,10 +101,13 @@ import kotlin.math.sin
 @Composable
 fun FullMusicPlayerDialog(
     player: AuraAudioPlayer,
-    onClose: () -> Unit
+    onClose: () -> Unit,
+    onSwitchToVideo: ((MediaItem, List<MediaItem>, Long) -> Unit)? = null
 ) {
     val state by player.state.collectAsState()
     val track = state.currentTrack ?: return
+    val palette = LocalAuraPalette.current
+    val isVideoAudioMode = track.type == "video"
 
     var showTemplateModal by remember { mutableStateOf(false) }
     var showEqualizerModal by remember { mutableStateOf(false) }
@@ -147,7 +155,7 @@ fun FullMusicPlayerDialog(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(ObsidianBg.copy(alpha = 0.98f))
+            .background(palette.bgBottom.copy(alpha = 0.99f))
             .statusBarsPadding()
             .navigationBarsPadding()
     ) {
@@ -170,7 +178,7 @@ fun FullMusicPlayerDialog(
                     Icon(
                         imageVector = Icons.Default.KeyboardArrowDown,
                         contentDescription = "Minimize Player",
-                        tint = Color.White,
+                        tint = palette.textPrimary,
                         modifier = Modifier.size(28.dp)
                     )
                 }
@@ -179,8 +187,8 @@ fun FullMusicPlayerDialog(
                 Row(
                     modifier = Modifier
                         .clip(CircleShape)
-                        .background(SurfaceElevated)
-                        .border(1.dp, CyanNeon.copy(alpha = 0.4f), CircleShape)
+                        .background(palette.surfaceElevated)
+                        .border(1.dp, palette.primaryAccent.copy(alpha = 0.45f), CircleShape)
                         .clickable { showTemplateModal = true }
                         .padding(horizontal = 14.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -188,13 +196,13 @@ fun FullMusicPlayerDialog(
                     Icon(
                         imageVector = Icons.Default.Palette,
                         contentDescription = "Skins",
-                        tint = CyanNeon,
+                        tint = palette.primaryAccent,
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "Skin: ${state.currentTemplate.displayName.split(" ")[0]}",
-                        color = Color.White,
+                        text = if (isVideoAudioMode) "Video Audio • ${state.currentTemplate.displayName.split(" ")[0]}" else "Skin: ${state.currentTemplate.displayName.split(" ")[0]}",
+                        color = palette.textPrimary,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -204,7 +212,7 @@ fun FullMusicPlayerDialog(
                     Icon(
                         imageVector = Icons.Default.QueueMusic,
                         contentDescription = "Queue",
-                        tint = Color.White,
+                        tint = palette.textPrimary,
                         modifier = Modifier.size(24.dp)
                     )
                 }
@@ -236,14 +244,29 @@ fun FullMusicPlayerDialog(
                             ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text("CYBER HUD", color = CyanNeon, fontSize = 10.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
-                                    Text("24-BIT HI-RES", color = VioletNeon, fontSize = 10.sp, fontFamily = FontFamily.Monospace)
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        SongArtworkImage(
+                                            uri = track.uri,
+                                            contentDescription = "Album artwork for ${track.name}",
+                                            accentColor = CyanNeon,
+                                            targetSizePx = 144,
+                                            fallbackIconSize = 18.dp,
+                                            modifier = Modifier
+                                                .size(42.dp)
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .border(1.dp, CyanNeon.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text("CYBER HUD", color = CyanNeon, fontSize = 10.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
+                                    }
+                                    Text("HI-RES", color = VioletNeon, fontSize = 10.sp, fontFamily = FontFamily.Monospace)
                                 }
 
                                 // Animated Spectrum Bars
-                                Canvas(modifier = Modifier.fillMaxWidth().height(120.dp)) {
+                                Canvas(modifier = Modifier.fillMaxWidth().height(110.dp)) {
                                     val barCount = 18
                                     val barWidth = size.width / barCount - 6
                                     for (i in 0 until barCount) {
@@ -304,19 +327,18 @@ fun FullMusicPlayerDialog(
                                         .size(120.dp)
                                         .border(1.dp, Color(0xFF333333), CircleShape)
                                 )
-                                // Center Label
-                                Box(
+                                // Center Label with real embedded album art
+                                SongArtworkImage(
+                                    uri = track.uri,
+                                    contentDescription = "Album artwork for ${track.name}",
+                                    accentColor = AmberNeon,
+                                    targetSizePx = 256,
+                                    fallbackIconSize = 30.dp,
                                     modifier = Modifier
-                                        .size(80.dp)
+                                        .size(92.dp)
                                         .clip(CircleShape)
-                                        .background(Brush.linearGradient(listOf(AmberNeon, RoseNeon))),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                        Text("AURA", color = ObsidianBg, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
-                                        Text("33 RPM", color = ObsidianBg, fontSize = 8.sp, fontFamily = FontFamily.Monospace)
-                                    }
-                                }
+                                        .border(2.dp, AmberNeon, CircleShape)
+                                )
                             }
                         }
                     }
@@ -336,21 +358,20 @@ fun FullMusicPlayerDialog(
                             contentAlignment = Alignment.Center
                         ) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Box(
+                                SongArtworkImage(
+                                    uri = track.uri,
+                                    contentDescription = "Album artwork for ${track.name}",
+                                    accentColor = CyanNeon,
+                                    targetSizePx = 512,
+                                    fallbackIconSize = 52.dp,
                                     modifier = Modifier
-                                        .size(110.dp)
+                                        .size(164.dp)
                                         .clip(RoundedCornerShape(24.dp))
-                                        .background(
-                                            Brush.linearGradient(listOf(CyanNeon.copy(alpha = 0.4f), VioletNeon.copy(alpha = 0.4f)))
-                                        )
-                                        .border(1.dp, Color.White.copy(alpha = 0.4f), RoundedCornerShape(24.dp)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(Icons.Default.Equalizer, null, tint = Color.White, modifier = Modifier.size(48.dp))
-                                }
+                                        .border(1.5.dp, Color.White.copy(alpha = 0.42f), RoundedCornerShape(24.dp))
+                                )
                                 Spacer(modifier = Modifier.height(14.dp))
                                 Text("Glassmorphism Aurora", color = RoseNeon, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                                Text(track.name.substringBeforeLast('.'), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                Text(track.name, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                             }
                         }
                     }
@@ -462,12 +483,16 @@ fun FullMusicPlayerDialog(
                                     center = center
                                 )
                             }
-                            Text(
-                                text = "PULSAR",
-                                color = Color.White,
-                                fontSize = 11.sp,
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.Bold
+                            SongArtworkImage(
+                                uri = track.uri,
+                                contentDescription = "Album artwork for ${track.name}",
+                                accentColor = CyanNeon,
+                                targetSizePx = 256,
+                                fallbackIconSize = 28.dp,
+                                modifier = Modifier
+                                    .size(98.dp)
+                                    .clip(CircleShape)
+                                    .border(2.dp, CyanNeon.copy(alpha = 0.6f), CircleShape)
                             )
                         }
                     }
@@ -479,25 +504,21 @@ fun FullMusicPlayerDialog(
                                 .size(280.dp)
                                 .clip(RoundedCornerShape(28.dp))
                                 .background(SurfaceDark)
-                                .border(2.dp, Color(0xFF38BDF8).copy(alpha = 0.4f), RoundedCornerShape(28.dp))
-                                .padding(16.dp),
+                                .border(2.dp, Color(0xFF38BDF8).copy(alpha = 0.45f), RoundedCornerShape(28.dp))
+                                .padding(14.dp),
                             contentAlignment = Alignment.Center
                         ) {
-                            Box(
+                            SongArtworkImage(
+                                uri = track.uri,
+                                contentDescription = "Album artwork for ${track.name}",
+                                accentColor = CyanBright,
+                                targetSizePx = 512,
+                                fallbackIconSize = 64.dp,
                                 modifier = Modifier
-                                    .size(200.dp)
+                                    .fillMaxSize()
                                     .clip(RoundedCornerShape(20.dp))
-                                    .background(Brush.linearGradient(listOf(Color(0xFF0369A1), Color(0xFF1E1B4B))))
-                                    .border(1.5.dp, Color.White.copy(alpha = 0.3f), RoundedCornerShape(20.dp)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Icon(Icons.Default.Equalizer, null, tint = CyanBright, modifier = Modifier.size(54.dp))
-                                    Spacer(modifier = Modifier.height(10.dp))
-                                    Text("STUDIO MASTER", color = CyanBright, fontSize = 10.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
-                                    Text(track.name.substringBeforeLast('.'), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                                }
-                            }
+                                    .border(1.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(20.dp))
+                            )
                         }
                     }
                 }
@@ -512,17 +533,57 @@ fun FullMusicPlayerDialog(
             ) {
                 Text(
                     text = track.name.substringBeforeLast('.'),
-                    color = Color.White,
+                    color = palette.textPrimary,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = "${track.artist ?: "Aura Artist"} • ${track.folder}",
-                    color = Color.Gray,
+                    text = if (isVideoAudioMode) {
+                        "Audio-Only Video Mode • ${track.folder}"
+                    } else {
+                        "${track.artist?.takeIf { it.isNotBlank() } ?: "Aura Artist"} • ${track.folder}"
+                    },
+                    color = if (isVideoAudioMode) palette.primaryAccent else palette.textSecondary,
                     fontSize = 12.sp
                 )
+                if (isVideoAudioMode && onSwitchToVideo != null) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = palette.primaryAccent.copy(alpha = 0.16f),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, palette.primaryAccent.copy(alpha = 0.55f)),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable {
+                                val resumeSec = state.currentTime.toLong().coerceAtLeast(0L)
+                                val videoQueue = state.queue.filter { it.type == "video" }.ifEmpty { listOf(track) }
+                                player.pause()
+                                onClose()
+                                onSwitchToVideo(track, videoQueue, resumeSec)
+                            }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Videocam,
+                                contentDescription = "Switch to Video",
+                                tint = palette.primaryAccent,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = "Switch to Video Playback",
+                                color = palette.primaryAccent,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
             }
 
             // Scrubber Bar & Timestamps (Smooth drag-to-seek without ticker jitter)
@@ -542,9 +603,9 @@ fun FullMusicPlayerDialog(
                     },
                     valueRange = 0f..safeDuration,
                     colors = SliderDefaults.colors(
-                        thumbColor = CyanNeon,
-                        activeTrackColor = CyanNeon,
-                        inactiveTrackColor = Color.White.copy(alpha = 0.2f)
+                        thumbColor = palette.primaryAccent,
+                        activeTrackColor = palette.primaryAccent,
+                        inactiveTrackColor = palette.borderSubtle.copy(alpha = 0.7f)
                     ),
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -554,13 +615,13 @@ fun FullMusicPlayerDialog(
                 ) {
                     Text(
                         text = formatTime(displayedTime),
-                        color = if (isDraggingSeekBar) CyanNeon else Color.Gray,
+                        color = if (isDraggingSeekBar) palette.primaryAccent else palette.textSecondary,
                         fontSize = 11.sp,
                         fontFamily = FontFamily.Monospace
                     )
                     Text(
                         text = formatTime(state.duration),
-                        color = Color.Gray,
+                        color = palette.textSecondary,
                         fontSize = 11.sp,
                         fontFamily = FontFamily.Monospace
                     )
@@ -579,7 +640,7 @@ fun FullMusicPlayerDialog(
                     Icon(
                         imageVector = Icons.Default.Shuffle,
                         contentDescription = "Shuffle",
-                        tint = if (state.isShuffle) CyanNeon else Color.Gray,
+                        tint = if (state.isShuffle) palette.primaryAccent else palette.textSecondary,
                         modifier = Modifier.size(22.dp)
                     )
                 }
@@ -588,7 +649,7 @@ fun FullMusicPlayerDialog(
                     Icon(
                         imageVector = Icons.Default.SkipPrevious,
                         contentDescription = "Previous",
-                        tint = Color.White,
+                        tint = palette.textPrimary,
                         modifier = Modifier.size(32.dp)
                     )
                 }
@@ -598,14 +659,14 @@ fun FullMusicPlayerDialog(
                     modifier = Modifier
                         .size(66.dp)
                         .clip(CircleShape)
-                        .background(Brush.linearGradient(listOf(CyanNeon, Color(0xFF2563EB))))
+                        .background(Brush.linearGradient(listOf(palette.primaryAccent, palette.secondaryAccent)))
                         .clickable { player.togglePlay() },
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = if (state.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
                         contentDescription = if (state.isPlaying) "Pause" else "Play",
-                        tint = ObsidianBg,
+                        tint = palette.onAccent,
                         modifier = Modifier.size(36.dp)
                     )
                 }
@@ -614,7 +675,7 @@ fun FullMusicPlayerDialog(
                     Icon(
                         imageVector = Icons.Default.SkipNext,
                         contentDescription = "Next",
-                        tint = Color.White,
+                        tint = palette.textPrimary,
                         modifier = Modifier.size(32.dp)
                     )
                 }
@@ -623,7 +684,7 @@ fun FullMusicPlayerDialog(
                     Icon(
                         imageVector = if (state.repeatMode == com.example.player.RepeatMode.ONE) Icons.Default.RepeatOne else Icons.Default.Repeat,
                         contentDescription = "Repeat",
-                        tint = if (state.repeatMode != com.example.player.RepeatMode.OFF) CyanNeon else Color.Gray,
+                        tint = if (state.repeatMode != com.example.player.RepeatMode.OFF) palette.primaryAccent else palette.textSecondary,
                         modifier = Modifier.size(22.dp)
                     )
                 }
@@ -641,14 +702,15 @@ fun FullMusicPlayerDialog(
                 Row(
                     modifier = Modifier
                         .clip(RoundedCornerShape(12.dp))
-                        .background(SurfaceElevated)
+                        .background(palette.surfaceElevated)
+                        .border(1.dp, palette.borderSubtle, RoundedCornerShape(12.dp))
                         .clickable { showEqualizerModal = true }
                         .padding(horizontal = 12.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(Icons.Default.Equalizer, null, tint = CyanNeon, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Default.Equalizer, null, tint = palette.primaryAccent, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text(state.activePreset.name.split(" ")[0], color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text(state.activePreset.name.split(" ")[0], color = palette.textPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 }
 
                 // Sleep Timer Button
@@ -656,19 +718,24 @@ fun FullMusicPlayerDialog(
                     modifier = Modifier
                         .clip(RoundedCornerShape(12.dp))
                         .background(
-                            if (state.sleepTimerMinutes != null) CyanNeon.copy(alpha = 0.2f) else SurfaceElevated
+                            if (state.sleepTimerMinutes != null) palette.primaryAccent.copy(alpha = 0.2f) else palette.surfaceElevated
+                        )
+                        .border(
+                            1.dp,
+                            if (state.sleepTimerMinutes != null) palette.primaryAccent.copy(alpha = 0.55f) else palette.borderSubtle,
+                            RoundedCornerShape(12.dp)
                         )
                         .clickable { showSleepModal = true }
                         .padding(horizontal = 12.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(Icons.Default.NightlightRound, null, tint = if (state.sleepTimerMinutes != null) CyanNeon else Color.Gray, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Default.NightlightRound, null, tint = if (state.sleepTimerMinutes != null) palette.primaryAccent else palette.textSecondary, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(4.dp))
                     val sleepRemaining = state.sleepTimerRemainingSeconds
                     val sleepText = if (sleepRemaining != null) "${(sleepRemaining + 59) / 60}m" else "Sleep"
                     Text(
                         text = sleepText,
-                        color = Color.White,
+                        color = palette.textPrimary,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -678,14 +745,15 @@ fun FullMusicPlayerDialog(
                 Row(
                     modifier = Modifier
                         .clip(RoundedCornerShape(12.dp))
-                        .background(SurfaceElevated)
+                        .background(palette.surfaceElevated)
+                        .border(1.dp, palette.borderSubtle, RoundedCornerShape(12.dp))
                         .clickable { showSpeedModal = true }
                         .padding(horizontal = 12.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(Icons.Default.Speed, null, tint = AmberNeon, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Default.Speed, null, tint = palette.tertiaryAccent, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("${state.playbackSpeed}x", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text("${state.playbackSpeed}x", color = palette.textPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -696,7 +764,8 @@ fun FullMusicPlayerDialog(
         if (showTemplateModal) {
             AlertDialog(
                 onDismissRequest = { showTemplateModal = false },
-                title = { Text("Player Skins (6 Designs)") },
+                containerColor = palette.surfaceElevated,
+                title = { Text("Player Skins (6 Designs)", color = palette.textPrimary) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         for (tmpl in PlayerTemplate.entries) {
@@ -705,10 +774,10 @@ fun FullMusicPlayerDialog(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(12.dp))
-                                    .background(if (isSelected) CyanNeon.copy(alpha = 0.2f) else SurfaceDark)
+                                    .background(if (isSelected) palette.primaryAccent.copy(alpha = 0.18f) else palette.surface)
                                     .border(
                                         1.dp,
-                                        if (isSelected) CyanNeon else BorderSubtle,
+                                        if (isSelected) palette.primaryAccent else palette.borderSubtle,
                                         RoundedCornerShape(12.dp)
                                     )
                                     .clickable {
@@ -720,11 +789,11 @@ fun FullMusicPlayerDialog(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(tmpl.displayName, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                                    Text(tmpl.desc, color = Color.Gray, fontSize = 11.sp)
+                                    Text(tmpl.displayName, color = palette.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                    Text(tmpl.desc, color = palette.textSecondary, fontSize = 11.sp)
                                 }
                                 if (isSelected) {
-                                    Icon(Icons.Default.Check, null, tint = CyanNeon, modifier = Modifier.size(18.dp))
+                                    Icon(Icons.Default.Check, null, tint = palette.primaryAccent, modifier = Modifier.size(18.dp))
                                 }
                             }
                         }
@@ -732,7 +801,7 @@ fun FullMusicPlayerDialog(
                 },
                 confirmButton = {
                     TextButton(onClick = { showTemplateModal = false }) {
-                        Text("Close")
+                        Text("Close", color = palette.primaryAccent)
                     }
                 }
             )
@@ -744,7 +813,8 @@ fun FullMusicPlayerDialog(
         if (showEqualizerModal) {
             AlertDialog(
                 onDismissRequest = { showEqualizerModal = false },
-                title = { Text("Equalizer Presets") },
+                containerColor = palette.surfaceElevated,
+                title = { Text("Equalizer Presets", color = palette.textPrimary) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         for (preset in DEFAULT_EQUALIZER_PRESETS) {
@@ -753,7 +823,12 @@ fun FullMusicPlayerDialog(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(10.dp))
-                                    .background(if (isSelected) CyanNeon.copy(alpha = 0.2f) else SurfaceDark)
+                                    .background(if (isSelected) palette.primaryAccent.copy(alpha = 0.18f) else palette.surface)
+                                    .border(
+                                        1.dp,
+                                        if (isSelected) palette.primaryAccent else palette.borderSubtle,
+                                        RoundedCornerShape(10.dp)
+                                    )
                                     .clickable {
                                         player.setEqualizerPreset(preset)
                                         showEqualizerModal = false
@@ -762,16 +837,16 @@ fun FullMusicPlayerDialog(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(preset.name, color = Color.White, fontSize = 13.sp)
+                                Text(preset.name, color = palette.textPrimary, fontSize = 13.sp)
                                 if (isSelected) {
-                                    Icon(Icons.Default.Check, null, tint = CyanNeon, modifier = Modifier.size(18.dp))
+                                    Icon(Icons.Default.Check, null, tint = palette.primaryAccent, modifier = Modifier.size(18.dp))
                                 }
                             }
                         }
                     }
                 },
                 confirmButton = {
-                    TextButton(onClick = { showEqualizerModal = false }) { Text("Done") }
+                    TextButton(onClick = { showEqualizerModal = false }) { Text("Done", color = palette.primaryAccent) }
                 }
             )
         }
@@ -782,7 +857,8 @@ fun FullMusicPlayerDialog(
         if (showSleepModal) {
             AlertDialog(
                 onDismissRequest = { showSleepModal = false },
-                title = { Text("Sleep Timer") },
+                containerColor = palette.surfaceElevated,
+                title = { Text("Sleep Timer", color = palette.textPrimary) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf(15, 30, 45, 60, 90).forEach { min ->
@@ -790,7 +866,12 @@ fun FullMusicPlayerDialog(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(10.dp))
-                                    .background(if (state.sleepTimerMinutes == min) CyanNeon.copy(alpha = 0.2f) else SurfaceDark)
+                                    .background(if (state.sleepTimerMinutes == min) palette.primaryAccent.copy(alpha = 0.18f) else palette.surface)
+                                    .border(
+                                        1.dp,
+                                        if (state.sleepTimerMinutes == min) palette.primaryAccent else palette.borderSubtle,
+                                        RoundedCornerShape(10.dp)
+                                    )
                                     .clickable {
                                         player.setSleepTimer(min)
                                         showSleepModal = false
@@ -799,9 +880,9 @@ fun FullMusicPlayerDialog(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text("$min Minutes", color = Color.White, fontSize = 13.sp)
+                                Text("$min Minutes", color = palette.textPrimary, fontSize = 13.sp)
                                 if (state.sleepTimerMinutes == min) {
-                                    Icon(Icons.Default.Check, null, tint = CyanNeon, modifier = Modifier.size(18.dp))
+                                    Icon(Icons.Default.Check, null, tint = palette.primaryAccent, modifier = Modifier.size(18.dp))
                                 }
                             }
                         }
@@ -811,19 +892,20 @@ fun FullMusicPlayerDialog(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(SurfaceDark)
+                                .background(palette.surface)
+                                .border(1.dp, palette.borderSubtle, RoundedCornerShape(10.dp))
                                 .clickable {
                                     player.setSleepTimer(null)
                                     showSleepModal = false
                                 }
                                 .padding(12.dp)
                         ) {
-                            Text("Turn Off Sleep Timer", color = RoseNeon, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            Text("Turn Off Sleep Timer", color = palette.error, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 },
                 confirmButton = {
-                    TextButton(onClick = { showSleepModal = false }) { Text("Close") }
+                    TextButton(onClick = { showSleepModal = false }) { Text("Close", color = palette.primaryAccent) }
                 }
             )
         }
@@ -834,17 +916,20 @@ fun FullMusicPlayerDialog(
         if (showSpeedModal) {
             AlertDialog(
                 onDismissRequest = { showSpeedModal = false },
-                title = { Text("Playback Speed") },
+                containerColor = palette.surfaceElevated,
+                title = { Text("Playback Speed", color = palette.textPrimary) },
                 text = {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceAround
                     ) {
                         listOf(0.75f, 1.0f, 1.25f, 1.5f, 2.0f).forEach { spd ->
+                            val isSelected = state.playbackSpeed == spd
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(12.dp))
-                                    .background(if (state.playbackSpeed == spd) AmberNeon else SurfaceElevated)
+                                    .background(if (isSelected) palette.primaryAccent else palette.surface)
+                                    .border(1.dp, if (isSelected) palette.primaryAccent else palette.borderSubtle, RoundedCornerShape(12.dp))
                                     .clickable {
                                         player.setPlaybackSpeed(spd)
                                         showSpeedModal = false
@@ -853,7 +938,7 @@ fun FullMusicPlayerDialog(
                             ) {
                                 Text(
                                     text = "${spd}x",
-                                    color = if (state.playbackSpeed == spd) ObsidianBg else Color.White,
+                                    color = if (isSelected) palette.onAccent else palette.textPrimary,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -862,7 +947,7 @@ fun FullMusicPlayerDialog(
                     }
                 },
                 confirmButton = {
-                    TextButton(onClick = { showSpeedModal = false }) { Text("Close") }
+                    TextButton(onClick = { showSpeedModal = false }) { Text("Close", color = palette.primaryAccent) }
                 }
             )
         }
@@ -883,7 +968,7 @@ fun FullMusicPlayerDialog(
                         .height(380.dp)
                         .align(Alignment.BottomCenter)
                         .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
-                        .background(SurfaceDark)
+                        .background(palette.surface)
                         .padding(16.dp)
                 ) {
                     Column {
@@ -894,12 +979,12 @@ fun FullMusicPlayerDialog(
                         ) {
                             Text(
                                 text = "Playing Queue (${state.queue.size})",
-                                color = Color.White,
+                                color = palette.textPrimary,
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Bold
                             )
                             IconButton(onClick = { showQueueDrawer = false }) {
-                                Icon(Icons.Default.Close, null, tint = Color.White)
+                                Icon(Icons.Default.Close, null, tint = palette.textPrimary)
                             }
                         }
 
@@ -912,7 +997,7 @@ fun FullMusicPlayerDialog(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clip(RoundedCornerShape(10.dp))
-                                        .background(if (isCurrent) CyanNeon.copy(alpha = 0.15f) else SurfaceElevated)
+                                        .background(if (isCurrent) palette.primaryAccent.copy(alpha = 0.16f) else palette.surfaceElevated)
                                         .clickable {
                                             player.playTrack(item)
                                             showQueueDrawer = false
@@ -922,7 +1007,7 @@ fun FullMusicPlayerDialog(
                                 ) {
                                     Text(
                                         text = "${idx + 1}",
-                                        color = if (isCurrent) CyanNeon else Color.Gray,
+                                        color = if (isCurrent) palette.primaryAccent else palette.textTertiary,
                                         fontSize = 11.sp,
                                         fontFamily = FontFamily.Monospace,
                                         modifier = Modifier.width(24.dp)
@@ -930,14 +1015,14 @@ fun FullMusicPlayerDialog(
                                     Column {
                                         Text(
                                             text = item.name.substringBeforeLast('.'),
-                                            color = if (isCurrent) CyanNeon else Color.White,
+                                            color = if (isCurrent) palette.primaryAccent else palette.textPrimary,
                                             fontSize = 12.sp,
                                             fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Normal,
                                             maxLines = 1
                                         )
                                         Text(
-                                            text = item.artist ?: "Unknown",
-                                            color = Color.Gray,
+                                            text = if (item.type == "video") "Video Audio • ${item.folder}" else (item.artist ?: "Unknown"),
+                                            color = palette.textSecondary,
                                             fontSize = 10.sp
                                         )
                                     }

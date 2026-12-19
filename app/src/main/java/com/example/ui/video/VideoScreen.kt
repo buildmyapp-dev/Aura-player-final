@@ -38,6 +38,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Menu
@@ -98,17 +99,11 @@ import com.example.ui.components.VideoThumbnailView
 import com.example.ui.components.auraAccentForIndex
 import com.example.ui.theme.AmberNeon
 import com.example.ui.theme.BlueNeon
-import com.example.ui.theme.BorderSubtle
 import com.example.ui.theme.CyanBright
 import com.example.ui.theme.CyanNeon
 import com.example.ui.theme.EmeraldNeon
-import com.example.ui.theme.ObsidianBg
+import com.example.ui.theme.LocalAuraPalette
 import com.example.ui.theme.RoseNeon
-import com.example.ui.theme.SurfaceDark
-import com.example.ui.theme.SurfaceElevated
-import com.example.ui.theme.TextPrimary
-import com.example.ui.theme.TextSecondary
-import com.example.ui.theme.TextTertiary
 import com.example.ui.theme.VioletNeon
 import com.example.util.MediaDeleteManager
 import com.example.util.MediaPermissionState
@@ -127,11 +122,13 @@ fun VideoScreen(
     onOpenAppSettings: () -> Unit,
     onOpenSidebar: () -> Unit,
     onPlayVideo: (MediaItem, List<MediaItem>) -> Unit,
+    onPlayVideoAsAudio: (MediaItem, List<MediaItem>) -> Unit = { _, _ -> },
     onNavigateToVault: () -> Unit,
     onSectionKeyChanged: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val palette = LocalAuraPalette.current
     val allVideos by repository.videos.collectAsState(initial = emptyList())
     val customLabelsList by repository.allCustomLabels.collectAsState(initial = emptyList())
     val customLabels = remember(customLabelsList) { customLabelsList.associateBy { it.targetKey } }
@@ -256,14 +253,14 @@ fun VideoScreen(
                         Icon(
                             imageVector = Icons.Default.Menu,
                             contentDescription = "Open Sidebar",
-                            tint = TextPrimary
+                            tint = palette.textPrimary
                         )
                     }
                     Spacer(modifier = Modifier.width(4.dp))
                     Column {
                         Text(
                             text = "Video Player",
-                            color = TextPrimary,
+                            color = palette.textPrimary,
                             fontSize = 20.sp,
                             fontWeight = FontWeight.ExtraBold
                         )
@@ -273,7 +270,7 @@ fun VideoScreen(
                             } else {
                                 "${allVideos.size} videos • ${foldersMap.size} folders"
                             },
-                            color = CyanBright,
+                            color = palette.primaryAccent,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Medium
                         )
@@ -325,10 +322,10 @@ fun VideoScreen(
                     val isSelected = activeSubTab == tabId && selectedFolder == null
                     Surface(
                         shape = RoundedCornerShape(14.dp),
-                        color = if (isSelected) accent.copy(alpha = 0.2f) else SurfaceDark.copy(alpha = 0.85f),
+                        color = if (isSelected) accent.copy(alpha = 0.2f) else palette.surface.copy(alpha = 0.85f),
                         border = BorderStroke(
                             width = if (isSelected) 1.2.dp else 1.dp,
-                            color = if (isSelected) accent else BorderSubtle
+                            color = if (isSelected) accent else palette.borderSubtle
                         ),
                         modifier = Modifier
                             .weight(1f)
@@ -346,7 +343,7 @@ fun VideoScreen(
                         ) {
                             Text(
                                 text = label,
-                                color = if (isSelected) accent else TextSecondary,
+                                color = if (isSelected) accent else palette.textSecondary,
                                 fontSize = 13.sp,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
                             )
@@ -392,29 +389,29 @@ fun VideoScreen(
                         Text(
                             text = if (selectedFolder != null) "Search in $selectedFolder..." else "Search videos or folders...",
                             fontSize = 13.sp,
-                            color = TextTertiary
+                            color = palette.textTertiary
                         )
                     },
                     leadingIcon = {
-                        Icon(Icons.Default.Search, contentDescription = null, tint = CyanNeon, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Default.Search, contentDescription = null, tint = palette.primaryAccent, modifier = Modifier.size(18.dp))
                     },
                     trailingIcon = {
                         if (searchQuery.isNotEmpty()) {
                             IconButton(onClick = { searchQuery = "" }) {
-                                Icon(Icons.Default.Close, contentDescription = "Clear search", tint = TextSecondary, modifier = Modifier.size(16.dp))
+                                Icon(Icons.Default.Close, contentDescription = "Clear search", tint = palette.textSecondary, modifier = Modifier.size(16.dp))
                             }
                         }
                     },
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = CyanNeon,
-                        unfocusedBorderColor = BorderSubtle,
-                        focusedContainerColor = SurfaceElevated.copy(alpha = 0.9f),
-                        unfocusedContainerColor = SurfaceDark.copy(alpha = 0.9f),
-                        focusedTextColor = TextPrimary,
-                        unfocusedTextColor = TextPrimary,
-                        cursorColor = CyanNeon
+                        focusedBorderColor = palette.primaryAccent,
+                        unfocusedBorderColor = palette.borderSubtle,
+                        focusedContainerColor = palette.surfaceElevated.copy(alpha = 0.9f),
+                        unfocusedContainerColor = palette.surface.copy(alpha = 0.9f),
+                        focusedTextColor = palette.textPrimary,
+                        unfocusedTextColor = palette.textPrimary,
+                        cursorColor = palette.primaryAccent
                     ),
                     modifier = Modifier
                         .weight(1f)
@@ -425,8 +422,8 @@ fun VideoScreen(
 
                 Surface(
                     shape = RoundedCornerShape(14.dp),
-                    color = SurfaceElevated.copy(alpha = 0.9f),
-                    border = BorderStroke(1.dp, BorderSubtle),
+                    color = palette.surfaceElevated.copy(alpha = 0.9f),
+                    border = BorderStroke(1.dp, palette.borderSubtle),
                     modifier = Modifier
                         .size(52.dp)
                         .clip(RoundedCornerShape(14.dp))
@@ -447,7 +444,7 @@ fun VideoScreen(
                         .testTag("video_sort_button")
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Default.Sort, contentDescription = "Sort videos", tint = CyanNeon, modifier = Modifier.size(20.dp))
+                        Icon(Icons.Default.Sort, contentDescription = "Sort videos", tint = palette.primaryAccent, modifier = Modifier.size(20.dp))
                     }
                 }
             }
@@ -463,18 +460,18 @@ fun VideoScreen(
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         IconButton(onClick = { selectedFolder = null }) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to folders", tint = TextPrimary)
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to folders", tint = palette.textPrimary)
                         }
                         Column {
                             Text(
                                 text = folder,
-                                color = TextPrimary,
+                                color = palette.textPrimary,
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
                                 text = "${displayedVideos.size} videos in this folder",
-                                color = TextSecondary,
+                                color = palette.textSecondary,
                                 fontSize = 11.sp
                             )
                         }
@@ -574,7 +571,7 @@ fun VideoScreen(
                                         Column(modifier = Modifier.weight(1f)) {
                                             Text(
                                                 text = shownFolderName,
-                                                color = TextPrimary,
+                                                color = palette.textPrimary,
                                                 fontSize = 15.sp,
                                                 fontWeight = FontWeight.Bold,
                                                 maxLines = 1,
@@ -583,7 +580,7 @@ fun VideoScreen(
                                             Spacer(modifier = Modifier.height(3.dp))
                                             Text(
                                                 text = "${folderVideos.size} videos • ${formatMediaSize(totalBytes)}",
-                                                color = TextSecondary,
+                                                color = palette.textSecondary,
                                                 fontSize = 11.sp,
                                                 fontFamily = FontFamily.Monospace
                                             )
@@ -591,15 +588,15 @@ fun VideoScreen(
                                     }
                                     Box {
                                         IconButton(onClick = { folderMenuOpen = true }, modifier = Modifier.size(40.dp)) {
-                                            Icon(Icons.Default.MoreVert, contentDescription = "Folder options", tint = TextSecondary)
+                                            Icon(Icons.Default.MoreVert, contentDescription = "Folder options", tint = palette.textSecondary)
                                         }
                                         DropdownMenu(
                                             expanded = folderMenuOpen,
                                             onDismissRequest = { folderMenuOpen = false },
-                                            modifier = Modifier.background(SurfaceElevated)
+                                            modifier = Modifier.background(palette.surfaceElevated)
                                         ) {
                                             DropdownMenuItem(
-                                                text = { Text("Open Folder", color = TextPrimary) },
+                                                text = { Text("Open Folder", color = palette.textPrimary) },
                                                 leadingIcon = { Icon(Icons.Default.FolderOpen, null, tint = CyanNeon) },
                                                 onClick = {
                                                     folderMenuOpen = false
@@ -608,7 +605,7 @@ fun VideoScreen(
                                                 }
                                             )
                                             DropdownMenuItem(
-                                                text = { Text("Edit Folder Label", color = TextPrimary) },
+                                                text = { Text("Edit Folder Label", color = palette.textPrimary) },
                                                 leadingIcon = { Icon(Icons.Default.Edit, null, tint = VioletNeon) },
                                                 onClick = {
                                                     folderMenuOpen = false
@@ -616,7 +613,7 @@ fun VideoScreen(
                                                 }
                                             )
                                             DropdownMenuItem(
-                                                text = { Text("Folder Details", color = TextPrimary) },
+                                                text = { Text("Folder Details", color = palette.textPrimary) },
                                                 leadingIcon = { Icon(Icons.Default.Info, null, tint = BlueNeon) },
                                                 onClick = {
                                                     folderMenuOpen = false
@@ -745,7 +742,7 @@ fun VideoScreen(
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
                                             text = displayTitle("media:${video.id}", video.name),
-                                            color = TextPrimary,
+                                            color = palette.textPrimary,
                                             fontSize = 13.sp,
                                             fontWeight = FontWeight.Bold,
                                             maxLines = 1,
@@ -754,7 +751,7 @@ fun VideoScreen(
                                         Spacer(modifier = Modifier.height(3.dp))
                                         Text(
                                             text = "${formatMediaSize(video.size)} • ${video.folder}",
-                                            color = TextSecondary,
+                                            color = palette.textSecondary,
                                             fontSize = 10.sp,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
@@ -769,7 +766,7 @@ fun VideoScreen(
                                             Icon(
                                                 imageVector = Icons.Default.MoreVert,
                                                 contentDescription = "Video options",
-                                                tint = TextSecondary,
+                                                tint = palette.textSecondary,
                                                 modifier = Modifier.size(18.dp)
                                             )
                                         }
@@ -777,18 +774,26 @@ fun VideoScreen(
                                         DropdownMenu(
                                             expanded = isMenuOpen,
                                             onDismissRequest = { isMenuOpen = false },
-                                            modifier = Modifier.background(SurfaceElevated)
+                                            modifier = Modifier.background(palette.surfaceElevated)
                                         ) {
                                             DropdownMenuItem(
-                                                text = { Text("Play Video", color = TextPrimary) },
-                                                leadingIcon = { Icon(Icons.Default.PlayArrow, null, tint = CyanNeon) },
+                                                text = { Text("Play Video", color = palette.textPrimary) },
+                                                leadingIcon = { Icon(Icons.Default.PlayArrow, null, tint = palette.primaryAccent) },
                                                 onClick = {
                                                     isMenuOpen = false
                                                     onPlayVideo(video, displayedVideos)
                                                 }
                                             )
                                             DropdownMenuItem(
-                                                text = { Text("Edit Display Title", color = TextPrimary) },
+                                                text = { Text("Play as Audio", color = palette.textPrimary) },
+                                                leadingIcon = { Icon(Icons.Default.Headphones, null, tint = palette.secondaryAccent) },
+                                                onClick = {
+                                                    isMenuOpen = false
+                                                    onPlayVideoAsAudio(video, displayedVideos)
+                                                }
+                                            )
+                                            DropdownMenuItem(
+                                                text = { Text("Edit Display Title", color = palette.textPrimary) },
                                                 leadingIcon = { Icon(Icons.Default.Edit, null, tint = VioletNeon) },
                                                 onClick = {
                                                     isMenuOpen = false
@@ -796,7 +801,7 @@ fun VideoScreen(
                                                 }
                                             )
                                             DropdownMenuItem(
-                                                text = { Text("Video Information", color = TextPrimary) },
+                                                text = { Text("Video Information", color = palette.textPrimary) },
                                                 leadingIcon = { Icon(Icons.Default.Info, null, tint = BlueNeon) },
                                                 onClick = {
                                                     isMenuOpen = false
@@ -804,7 +809,7 @@ fun VideoScreen(
                                                 }
                                             )
                                             DropdownMenuItem(
-                                                text = { Text("Share Video", color = TextPrimary) },
+                                                text = { Text("Share Video", color = palette.textPrimary) },
                                                 leadingIcon = { Icon(Icons.Default.Share, null, tint = EmeraldNeon) },
                                                 onClick = {
                                                     isMenuOpen = false
@@ -812,7 +817,7 @@ fun VideoScreen(
                                                 }
                                             )
                                             DropdownMenuItem(
-                                                text = { Text("Lock Video to Vault", color = TextPrimary) },
+                                                text = { Text("Lock Video to Vault", color = palette.textPrimary) },
                                                 leadingIcon = { Icon(Icons.Default.Lock, null, tint = AmberNeon) },
                                                 onClick = {
                                                     isMenuOpen = false
@@ -823,8 +828,8 @@ fun VideoScreen(
                                                 }
                                             )
                                             DropdownMenuItem(
-                                                text = { Text("Delete Video", color = RoseNeon) },
-                                                leadingIcon = { Icon(Icons.Default.Delete, null, tint = RoseNeon) },
+                                                text = { Text("Delete Video", color = palette.error) },
+                                                leadingIcon = { Icon(Icons.Default.Delete, null, tint = palette.error) },
                                                 onClick = {
                                                     isMenuOpen = false
                                                     deleteTargetVideo = video
@@ -844,14 +849,14 @@ fun VideoScreen(
         lockTargetVideo?.let { vid ->
             AlertDialog(
                 onDismissRequest = { lockTargetVideo = null },
-                containerColor = SurfaceElevated,
-                title = { Text("Lock Video into Vault", color = TextPrimary, fontWeight = FontWeight.Bold) },
+                containerColor = palette.surfaceElevated,
+                title = { Text("Lock Video into Vault", color = palette.textPrimary, fontWeight = FontWeight.Bold) },
                 text = {
                     Column {
                         Text(
                             text = "Set a PIN (at least 4 characters) to lock \"${vid.name}\" into your Private Vault.",
                             fontSize = 12.sp,
-                            color = TextSecondary
+                            color = palette.textSecondary
                         )
                         Spacer(modifier = Modifier.height(12.dp))
                         OutlinedTextField(
@@ -907,14 +912,14 @@ fun VideoScreen(
                                 }
                             }
                         },
-                        colors = ButtonDefaults.buttonColors(containerColor = AmberNeon, contentColor = ObsidianBg)
+                        colors = ButtonDefaults.buttonColors(containerColor = palette.primaryAccent, contentColor = palette.onAccent)
                     ) {
                         Text("Lock Video", fontWeight = FontWeight.Bold)
                     }
                 },
                 dismissButton = {
                     TextButton(onClick = { lockTargetVideo = null }) {
-                        Text("Cancel", color = TextSecondary)
+                        Text("Cancel", color = palette.textSecondary)
                     }
                 }
             )
@@ -924,12 +929,12 @@ fun VideoScreen(
         infoTargetVideo?.let { vid ->
             AlertDialog(
                 onDismissRequest = { infoTargetVideo = null },
-                containerColor = SurfaceElevated,
+                containerColor = palette.surfaceElevated,
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        AuraAccentStrip(color = VioletNeon, height = 20.dp)
+                        AuraAccentStrip(color = palette.secondaryAccent, height = 20.dp)
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Video Information", color = TextPrimary, fontWeight = FontWeight.Bold)
+                        Text("Video Information", color = palette.textPrimary, fontWeight = FontWeight.Bold)
                     }
                 },
                 text = {
@@ -946,7 +951,7 @@ fun VideoScreen(
                 },
                 confirmButton = {
                     TextButton(onClick = { infoTargetVideo = null }) {
-                        Text("Close", color = CyanNeon, fontWeight = FontWeight.Bold)
+                        Text("Close", color = palette.primaryAccent, fontWeight = FontWeight.Bold)
                     }
                 }
             )
@@ -1018,37 +1023,7 @@ fun VideoScreen(
         folderDetailsTarget?.let { (title, rows) ->
             GroupDetailsDialog(
                 title = title,
-                accent = VioletNeon,
-                rows = rows,
-                onDismiss = { folderDetailsTarget = null }
-            )
-        }
-
-        editLabelTarget?.let { (key, entityType, original) ->
-            val current = customLabels[key]
-            EditCustomLabelDialog(
-                entityTypeLabel = entityType,
-                originalTitle = original,
-                currentCustomTitle = current?.customTitle,
-                currentNote = current?.note ?: "",
-                onSave = { newTitle, newNote ->
-                    scope.launch { repository.saveCustomLabel(key, newTitle, newNote) }
-                    editLabelTarget = null
-                    showToast("$entityType label updated")
-                },
-                onResetToDefault = {
-                    scope.launch { repository.clearCustomLabel(key) }
-                    editLabelTarget = null
-                    showToast("Restored original $entityType title")
-                },
-                onDismiss = { editLabelTarget = null }
-            )
-        }
-
-        folderDetailsTarget?.let { (title, rows) ->
-            GroupDetailsDialog(
-                title = title,
-                accent = VioletNeon,
+                accent = palette.secondaryAccent,
                 rows = rows,
                 onDismiss = { folderDetailsTarget = null }
             )
@@ -1066,12 +1041,12 @@ fun VideoScreen(
             videoToast?.let { msg ->
                 Surface(
                     shape = RoundedCornerShape(14.dp),
-                    color = SurfaceElevated,
-                    border = BorderStroke(1.dp, CyanNeon.copy(alpha = 0.55f))
+                    color = palette.surfaceElevated,
+                    border = BorderStroke(1.dp, palette.primaryAccent.copy(alpha = 0.55f))
                 ) {
                     Text(
                         text = msg,
-                        color = TextPrimary,
+                        color = palette.textPrimary,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
@@ -1084,15 +1059,16 @@ fun VideoScreen(
 
 @Composable
 private fun VideoInfoRow(label: String, value: String) {
+    val palette = LocalAuraPalette.current
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Text(text = label, color = TextSecondary, fontSize = 12.sp)
+        Text(text = label, color = palette.textSecondary, fontSize = 12.sp)
         Spacer(modifier = Modifier.width(12.dp))
         Text(
             text = value,
-            color = TextPrimary,
+            color = palette.textPrimary,
             fontSize = 12.sp,
             fontWeight = FontWeight.SemiBold,
             maxLines = 2,

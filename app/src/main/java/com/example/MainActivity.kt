@@ -100,10 +100,8 @@ import com.example.ui.music.MusicScreen
 import com.example.ui.notebook.NoteEditorScreen
 import com.example.ui.notebook.NotebookHubScreen
 import com.example.ui.qr.QrGeneratorScreen
-import com.example.ui.theme.CyanNeon
 import com.example.ui.theme.LocalAuraPalette
 import com.example.ui.theme.MyApplicationTheme
-import com.example.ui.theme.SurfaceElevated
 import com.example.ui.theme.ThemeBackdrop
 import com.example.ui.vault.VaultScreen
 import com.example.ui.video.VideoPlayerDialog
@@ -364,7 +362,24 @@ fun AuraMainApp(
     var isBubbleHiddenByUser by remember { mutableStateOf(false) }
 
     val allNotes by repository.allNotes.collectAsState(initial = emptyList())
+    val allAudio by repository.audioTracks.collectAsState()
+    val hasLoadedCachedAudio by repository.hasLoadedCachedAudio.collectAsState()
     val playerState by player.state.collectAsState()
+    var didRestoreLastTrack by remember { mutableStateOf(false) }
+
+    // Restore previously played track paused on cold launch so mini-player is ready instantly
+    LaunchedEffect(hasLoadedCachedAudio, allAudio) {
+        if (didRestoreLastTrack || !hasLoadedCachedAudio || allAudio.isEmpty()) return@LaunchedEffect
+        didRestoreLastTrack = true
+        if (player.state.value.currentTrack == null) {
+            val lastId = preferences.loadLastTrackId()
+            val lastPos = preferences.loadLastTrackPositionSec()
+            val matched = lastId?.let { id -> allAudio.firstOrNull { it.id == id } }
+            if (matched != null) {
+                player.restoreLastTrack(matched, lastPos, allAudio)
+            }
+        }
+    }
 
     val isMoreDetailOpen = currentTab == "more" && activeMoreDetailSection != null
     val isFullScreenOverlayOpen = isNoteEditorOpen || activeHisabCustomerId != null || isQrStudioOpen || isMoreDetailOpen
@@ -519,10 +534,16 @@ fun AuraMainApp(
                     .fillMaxSize()
                     .background(palette.bgBottom)
             ) {
-                // Fixed Animated Theme Backdrop (auto-pauses when backgrounded or Reduced Motion is ON)
+                // Fixed Animated / Custom Photo Theme Backdrop (auto-pauses when backgrounded or Reduced Motion is ON)
                 ThemeBackdrop(
                     theme = effectiveTheme,
-                    animate = isAppResumed && !uiSettings.reducedMotion
+                    animate = isAppResumed && !uiSettings.reducedMotion,
+                    customBgImagePath = uiSettings.customBgImagePath,
+                    customBgDimOpacity = uiSettings.customBgDimOpacity,
+                    customBgScaleMode = uiSettings.customBgScaleMode,
+                    customBgOffsetX = uiSettings.customBgOffsetX,
+                    customBgOffsetY = uiSettings.customBgOffsetY,
+                    customBgRevision = uiSettings.customBgRevision
                 )
 
                 Scaffold(
@@ -689,6 +710,8 @@ fun AuraMainApp(
                                     player = player,
                                     permissionState = permissionState,
                                     activeSubTab = musicSubTab,
+                                    musicSortOrder = uiSettings.musicSortOrder,
+                                    onSortOrderChange = { preferences.setMusicSortOrder(it) },
                                     onSubTabChange = { newSub ->
                                         musicSubTab = newSub
                                         subSectionCursorKey = "music:$newSub"
@@ -717,6 +740,12 @@ fun AuraMainApp(
                                         player.pause()
                                         playingVideoQueue = queue
                                         playingVideoItem = video
+                                    },
+                                    onPlayVideoAsAudio = { video, queue ->
+                                        playingVideoItem = null
+                                        playingVideoQueue = emptyList()
+                                        player.playTrack(video, queue)
+                                        player.setFullPlayerOpen(true)
                                     },
                                     onNavigateToVault = { currentTab = "vault" },
                                     onSectionKeyChanged = { key -> subSectionCursorKey = key }
@@ -927,7 +956,7 @@ fun AuraMainApp(
                     }
                 }
 
-                // Full Music Player Modal (6 Templates & Equalizer)
+                // Full Music Player Modal (6 Templates & Equalizer + Audio-Only Video Mode)
                 AnimatedVisibility(
                     visible = playerState.isFullPlayerOpen,
                     enter = slideInVertically(initialOffsetY = { it }),
@@ -935,7 +964,11 @@ fun AuraMainApp(
                 ) {
                     FullMusicPlayerDialog(
                         player = player,
-                        onClose = { player.setFullPlayerOpen(false) }
+                        onClose = { player.setFullPlayerOpen(false) },
+                        onSwitchToVideo = { video, queue, resumeSec ->
+                            playingVideoQueue = queue
+                            playingVideoItem = video.copy(lastPlayedPosition = resumeSec)
+                        }
                     )
                 }
 
@@ -954,6 +987,12 @@ fun AuraMainApp(
                             scope.launch {
                                 repository.updateMedia(target.copy(lastPlayedPosition = sec))
                             }
+                        },
+                        onPlayAsAudio = { audioVideo, queue, posSec ->
+                            playingVideoItem = null
+                            playingVideoQueue = emptyList()
+                            player.playTrack(audioVideo, queue, startPosSec = posSec)
+                            player.setFullPlayerOpen(true)
                         }
                     )
                 }

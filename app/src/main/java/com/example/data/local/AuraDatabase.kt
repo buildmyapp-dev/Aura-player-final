@@ -54,6 +54,9 @@ interface MediaDao {
     @Query("DELETE FROM media_items WHERE id IN (:ids)")
     suspend fun deleteByIds(ids: List<String>)
 
+    @Query("SELECT COUNT(*) FROM media_items WHERE id LIKE 'sample-%' OR uri LIKE 'asset://%' OR id LIKE 'recorded-%'")
+    suspend fun countSampleAndLegacyCameraMedia(): Int
+
     @Query("DELETE FROM media_items WHERE id LIKE 'sample-%' OR uri LIKE 'asset://%' OR id LIKE 'recorded-%'")
     suspend fun deleteSampleAndLegacyCameraMedia()
 }

@@ -20,7 +20,11 @@ class AuraApplication : Application() {
     }
 
     val audioPlayer: AuraAudioPlayer by lazy {
-        AuraAudioPlayer(applicationContext)
+        AuraAudioPlayer(applicationContext).also { player ->
+            player.onPersistLastTrack = { trackId, positionSec ->
+                preferences.saveLastPlayback(trackId, positionSec)
+            }
+        }
     }
 
     val voiceControlManager: VoiceControlManager by lazy {
@@ -56,5 +60,11 @@ class AuraApplication : Application() {
             audioPlayer = audioPlayer,
             credentialStore = credentialStore
         )
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        // Touch repository early so Room starts emitting cached songs immediately on cold launch
+        repository
     }
 }

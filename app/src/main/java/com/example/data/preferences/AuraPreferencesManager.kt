@@ -64,7 +64,14 @@ data class AuraUiSettings(
     val driveAutoBackupEnabled: Boolean = false,
     val driveIncludeMediaScope: Boolean = false,
     val driveLastBackupAtMs: Long = 0L,
-    val geminiLocalOnlyMode: Boolean = true
+    val geminiLocalOnlyMode: Boolean = true,
+    val musicSortOrder: String = "name", // "name", "name_desc", "date", "folder"
+    val customBgImagePath: String? = null,
+    val customBgDimOpacity: Float = 0.55f,
+    val customBgScaleMode: String = "FILL", // "FILL", "FIT", "CENTER"
+    val customBgOffsetX: Float = 0.5f,
+    val customBgOffsetY: Float = 0.5f,
+    val customBgRevision: Long = 0L
 )
 
 /**
@@ -101,8 +108,25 @@ class AuraPreferencesManager(context: Context) {
             driveAutoBackupEnabled = prefs.getBoolean(KEY_DRIVE_AUTO_BACKUP, false),
             driveIncludeMediaScope = prefs.getBoolean(KEY_DRIVE_MEDIA_SCOPE, false),
             driveLastBackupAtMs = prefs.getLong(KEY_DRIVE_LAST_BACKUP_AT, 0L),
-            geminiLocalOnlyMode = prefs.getBoolean(KEY_GEMINI_LOCAL_ONLY, true)
+            geminiLocalOnlyMode = prefs.getBoolean(KEY_GEMINI_LOCAL_ONLY, true),
+            musicSortOrder = sanitizeMusicSortOrder(prefs.getString(KEY_MUSIC_SORT_ORDER, "name")),
+            customBgImagePath = prefs.getString(KEY_CUSTOM_BG_PATH, null)?.takeIf { it.isNotBlank() },
+            customBgDimOpacity = prefs.getFloat(KEY_CUSTOM_BG_DIM, 0.55f).coerceIn(0f, 0.85f),
+            customBgScaleMode = sanitizeCustomBgScaleMode(prefs.getString(KEY_CUSTOM_BG_SCALE, "FILL")),
+            customBgOffsetX = prefs.getFloat(KEY_CUSTOM_BG_OFFSET_X, 0.5f).coerceIn(0f, 1f),
+            customBgOffsetY = prefs.getFloat(KEY_CUSTOM_BG_OFFSET_Y, 0.5f).coerceIn(0f, 1f),
+            customBgRevision = prefs.getLong(KEY_CUSTOM_BG_REVISION, 0L)
         )
+    }
+
+    private fun sanitizeMusicSortOrder(raw: String?): String = when (raw) {
+        "name", "name_desc", "date", "folder" -> raw
+        else -> "name"
+    }
+
+    private fun sanitizeCustomBgScaleMode(raw: String?): String = when (raw?.uppercase()) {
+        "FILL", "FIT", "CENTER" -> raw.uppercase()
+        else -> "FILL"
     }
 
     fun setTheme(theme: AppTheme) {
@@ -213,6 +237,72 @@ class AuraPreferencesManager(context: Context) {
         _settings.update { it.copy(geminiLocalOnlyMode = localOnly) }
     }
 
+    fun setMusicSortOrder(order: String) {
+        val safe = sanitizeMusicSortOrder(order)
+        prefs.edit().putString(KEY_MUSIC_SORT_ORDER, safe).apply()
+        _settings.update { it.copy(musicSortOrder = safe) }
+    }
+
+    fun setCustomBgImagePath(path: String?) {
+        val nextRev = _settings.value.customBgRevision + 1L
+        val clean = path?.takeIf { it.isNotBlank() }
+        val editor = prefs.edit().putLong(KEY_CUSTOM_BG_REVISION, nextRev)
+        if (clean == null) editor.remove(KEY_CUSTOM_BG_PATH) else editor.putString(KEY_CUSTOM_BG_PATH, clean)
+        editor.apply()
+        _settings.update { it.copy(customBgImagePath = clean, customBgRevision = nextRev) }
+    }
+
+    fun setCustomBgDimOpacity(opacity: Float) {
+        val clamped = if (opacity.isNaN()) 0.55f else opacity.coerceIn(0f, 0.85f)
+        prefs.edit().putFloat(KEY_CUSTOM_BG_DIM, clamped).apply()
+        _settings.update { it.copy(customBgDimOpacity = clamped) }
+    }
+
+    fun setCustomBgScaleMode(mode: String) {
+        val safe = sanitizeCustomBgScaleMode(mode)
+        prefs.edit().putString(KEY_CUSTOM_BG_SCALE, safe).apply()
+        _settings.update { it.copy(customBgScaleMode = safe) }
+    }
+
+    fun setCustomBgOffset(offsetX: Float, offsetY: Float) {
+        val cx = if (offsetX.isNaN()) 0.5f else offsetX.coerceIn(0f, 1f)
+        val cy = if (offsetY.isNaN()) 0.5f else offsetY.coerceIn(0f, 1f)
+        prefs.edit()
+            .putFloat(KEY_CUSTOM_BG_OFFSET_X, cx)
+            .putFloat(KEY_CUSTOM_BG_OFFSET_Y, cy)
+            .apply()
+        _settings.update { it.copy(customBgOffsetX = cx, customBgOffsetY = cy) }
+    }
+
+    fun clearCustomBackground() {
+        val nextRev = _settings.value.customBgRevision + 1L
+        prefs.edit()
+            .remove(KEY_CUSTOM_BG_PATH)
+            .putLong(KEY_CUSTOM_BG_REVISION, nextRev)
+            .apply()
+        _settings.update {
+            it.copy(
+                customBgImagePath = null,
+                customBgRevision = nextRev
+            )
+        }
+    }
+
+    fun saveLastPlayback(trackId: String?, positionSec: Float) {
+        val editor = prefs.edit()
+        if (trackId.isNullOrBlank()) {
+            editor.remove(KEY_LAST_TRACK_ID).remove(KEY_LAST_TRACK_POS_SEC)
+        } else {
+            editor.putString(KEY_LAST_TRACK_ID, trackId)
+                .putFloat(KEY_LAST_TRACK_POS_SEC, positionSec.coerceAtLeast(0f))
+        }
+        editor.apply()
+    }
+
+    fun loadLastTrackId(): String? = prefs.getString(KEY_LAST_TRACK_ID, null)?.takeIf { it.isNotBlank() }
+
+    fun loadLastTrackPositionSec(): Float = prefs.getFloat(KEY_LAST_TRACK_POS_SEC, 0f).coerceAtLeast(0f)
+
     fun exportSettingsJson(): JSONObject {
         val s = _settings.value
         return JSONObject().apply {
@@ -235,6 +325,10 @@ class AuraPreferencesManager(context: Context) {
             put("hapticFeedbackEnabled", s.hapticFeedbackEnabled)
             put("driveAutoBackupEnabled", s.driveAutoBackupEnabled)
             put("geminiLocalOnlyMode", s.geminiLocalOnlyMode)
+            put("customBgDimOpacity", s.customBgDimOpacity.toDouble())
+            put("customBgScaleMode", s.customBgScaleMode)
+            put("customBgOffsetX", s.customBgOffsetX.toDouble())
+            put("customBgOffsetY", s.customBgOffsetY.toDouble())
         }
     }
 
@@ -258,6 +352,14 @@ class AuraPreferencesManager(context: Context) {
         if (obj.has("hapticFeedbackEnabled")) setHapticFeedbackEnabled(obj.optBoolean("hapticFeedbackEnabled", true))
         if (obj.has("driveAutoBackupEnabled")) setDriveAutoBackupEnabled(obj.optBoolean("driveAutoBackupEnabled", false))
         if (obj.has("geminiLocalOnlyMode")) setGeminiLocalOnlyMode(obj.optBoolean("geminiLocalOnlyMode", true))
+        if (obj.has("customBgDimOpacity")) setCustomBgDimOpacity(obj.optDouble("customBgDimOpacity", 0.55).toFloat())
+        if (obj.has("customBgScaleMode")) setCustomBgScaleMode(obj.optString("customBgScaleMode", "FILL"))
+        if (obj.has("customBgOffsetX") || obj.has("customBgOffsetY")) {
+            setCustomBgOffset(
+                obj.optDouble("customBgOffsetX", _settings.value.customBgOffsetX.toDouble()).toFloat(),
+                obj.optDouble("customBgOffsetY", _settings.value.customBgOffsetY.toDouble()).toFloat()
+            )
+        }
     }
 
     fun saveBubblePosition(xFraction: Float, yFraction: Float) {
@@ -341,6 +443,15 @@ class AuraPreferencesManager(context: Context) {
         private const val KEY_DRIVE_MEDIA_SCOPE = "drive_include_media_scope"
         private const val KEY_DRIVE_LAST_BACKUP_AT = "drive_last_backup_at_ms"
         private const val KEY_GEMINI_LOCAL_ONLY = "gemini_local_only_mode"
+        private const val KEY_MUSIC_SORT_ORDER = "music_sort_order"
+        private const val KEY_LAST_TRACK_ID = "last_played_track_id"
+        private const val KEY_LAST_TRACK_POS_SEC = "last_played_track_pos_sec"
+        private const val KEY_CUSTOM_BG_PATH = "custom_bg_image_path"
+        private const val KEY_CUSTOM_BG_DIM = "custom_bg_dim_opacity"
+        private const val KEY_CUSTOM_BG_SCALE = "custom_bg_scale_mode"
+        private const val KEY_CUSTOM_BG_OFFSET_X = "custom_bg_offset_x"
+        private const val KEY_CUSTOM_BG_OFFSET_Y = "custom_bg_offset_y"
+        private const val KEY_CUSTOM_BG_REVISION = "custom_bg_revision"
 
         private const val KEY_DRAFT_PRESENT = "note_draft_present"
         private const val KEY_DRAFT_NOTE_ID = "note_draft_note_id"
