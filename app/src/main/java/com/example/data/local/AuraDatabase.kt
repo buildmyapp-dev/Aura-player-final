@@ -101,6 +101,9 @@ interface NoteDao {
 
     @Query("DELETE FROM notes WHERE id = :id")
     suspend fun deleteById(id: String)
+
+    @Query("DELETE FROM notes")
+    suspend fun deleteAll()
 }
 
 @Dao
@@ -122,6 +125,12 @@ interface PlaylistDao {
 
     @Query("DELETE FROM playlist_tracks WHERE playlistId = :playlistId AND mediaId = :mediaId")
     suspend fun removeTrackFromPlaylist(playlistId: String, mediaId: String)
+
+    @Query("DELETE FROM playlist_tracks")
+    suspend fun deleteAllPlaylistTracks()
+
+    @Query("DELETE FROM playlists")
+    suspend fun deleteAllPlaylists()
 }
 
 @Dao
@@ -134,6 +143,9 @@ interface CustomLabelDao {
 
     @Query("DELETE FROM custom_labels WHERE targetKey = :targetKey")
     suspend fun deleteLabel(targetKey: String)
+
+    @Query("DELETE FROM custom_labels")
+    suspend fun deleteAllLabels()
 }
 
 @Dao
@@ -191,6 +203,15 @@ interface HisabDao {
 
     @Query("DELETE FROM hisab_reminders WHERE id = :id")
     suspend fun deleteReminderById(id: String)
+
+    @Query("DELETE FROM hisab_reminders")
+    suspend fun deleteAllReminders()
+
+    @Query("DELETE FROM hisab_transactions")
+    suspend fun deleteAllTransactions()
+
+    @Query("DELETE FROM hisab_customers")
+    suspend fun deleteAllCustomers()
 }
 
 @Database(

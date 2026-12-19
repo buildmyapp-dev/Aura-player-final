@@ -20,10 +20,10 @@ class AuraUpgradeUnitTest {
     @Test
     fun allThemesExistWithUniqueNamesAndDistinctPalettes() {
         val themes = AppTheme.entries
-        assertEquals(22, themes.size)
+        assertEquals(23, themes.size)
 
         val displayNames = themes.map { it.displayName }.toSet()
-        assertEquals(22, displayNames.size)
+        assertEquals(23, displayNames.size)
 
         val expectedSignatureNames = setOf(
             "Aurora Glow",
@@ -40,14 +40,15 @@ class AuraUpgradeUnitTest {
             "Matrix Green",
             "Rose Gold",
             "Holographic",
-            "Deep Space"
+            "Deep Space",
+            "Custom Photo"
         )
         assertTrue(displayNames.containsAll(expectedSignatureNames))
 
         val palettes = themes.map { AuraThemePalettes.paletteFor(it) }
         // Each theme defines a unique combination of background + primary + secondary accents
         val signatures = palettes.map { Triple(it.bgTop, it.primaryAccent, it.secondaryAccent) }.toSet()
-        assertEquals(22, signatures.size)
+        assertEquals(23, signatures.size)
 
         // Verify strong readable contrast for both dark and light themes
         palettes.forEach { palette ->

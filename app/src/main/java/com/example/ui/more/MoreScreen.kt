@@ -126,6 +126,7 @@ import com.example.voice.VoiceNavTarget
 import kotlinx.coroutines.launch
 
 enum class MoreDetailSection(val title: String) {
+    BACKUP_RESTORE("Backup & Restore"),
     GOOGLE_DRIVE("Google Drive Backup & Sync"),
     GEMINI_ASSISTANT("Intelligent App Assistant"),
     VOICE_CONTROL("Hey Jarvis Voice Control"),
@@ -175,6 +176,16 @@ fun MoreScreen(
     // If a dedicated detail screen is open, render it full-screen
     if (activeDetailSection != null) {
         when (activeDetailSection) {
+            MoreDetailSection.BACKUP_RESTORE -> {
+                BackupRestoreScreen(
+                    repository = repository,
+                    backupManager = backupManager,
+                    driveClient = googleDriveClient,
+                    uiSettings = uiSettings,
+                    onOpenDriveSettings = { onSelectDetailSection(MoreDetailSection.GOOGLE_DRIVE) },
+                    onBack = { onSelectDetailSection(null) }
+                )
+            }
             MoreDetailSection.GOOGLE_DRIVE -> {
                 GoogleDriveScreen(
                     driveClient = googleDriveClient,
@@ -261,6 +272,7 @@ fun MoreScreen(
                         onNavigateToMyHisab()
                     },
                     onOpenGoogleDrive = { onSelectDetailSection(MoreDetailSection.GOOGLE_DRIVE) },
+                    onOpenBackupRestore = { onSelectDetailSection(MoreDetailSection.BACKUP_RESTORE) },
                     onBack = { onSelectDetailSection(null) }
                 )
             }
@@ -368,6 +380,21 @@ fun MoreScreen(
                 // 1. PRIORITY SERVICES AT TOP: Google Drive, File/Video Transfer, Backup, Assistant & Voice
                 item(key = "section_services_top") {
                     DashboardGroupLabel("SERVICES, BACKUP & TRANSFER", palette.primaryAccent)
+                }
+
+                item(key = "card_backup_restore") {
+                    SettingsDashboardCard(
+                        icon = Icons.Default.Backup,
+                        title = "Backup & Restore",
+                        description = "Notebook & Hisab backups (.aura), Local Storage & Google Drive",
+                        currentValue = if (driveState.isConnected) "Local + Drive" else "Local Ready",
+                        accent = palette.primaryAccent,
+                        testTag = "more_card_backup_restore",
+                        onOpenDetail = {
+                            AuraHaptics.performTapConfirm(view, context, uiSettings.hapticFeedbackEnabled)
+                            onSelectDetailSection(MoreDetailSection.BACKUP_RESTORE)
+                        }
+                    )
                 }
 
                 item(key = "card_google_drive") {
@@ -1178,6 +1205,7 @@ private fun NotebookAndHisabDetailScreen(
     onNavigateToNotebook: () -> Unit,
     onNavigateToMyHisab: () -> Unit,
     onOpenGoogleDrive: () -> Unit,
+    onOpenBackupRestore: () -> Unit,
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
@@ -1253,6 +1281,17 @@ private fun NotebookAndHisabDetailScreen(
                 ) {
                     Text("Open My Hisaab", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            Button(
+                onClick = onOpenBackupRestore,
+                colors = ButtonDefaults.buttonColors(containerColor = LocalAuraPalette.current.primaryAccent, contentColor = LocalAuraPalette.current.onAccent),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth().height(46.dp)
+            ) {
+                Icon(Icons.Default.Backup, null, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(6.dp))
+                Text("Open Backup & Restore (.aura)", fontSize = 12.sp, fontWeight = FontWeight.Bold)
             }
             Spacer(modifier = Modifier.height(8.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

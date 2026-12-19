@@ -431,6 +431,178 @@ class GoogleDriveClient(
     }
 
     /**
+     * Uploads a binary `.aura` ZIP archive (or any backup payload) to Google Drive `appDataFolder`.
+     * Never reports success until HTTP 2xx finishes and Drive confirms the file metadata.
+     */
+    suspend fun uploadBackupBytes(
+        fileName: String,
+        content: ByteArray,
+        mimeType: String = AuraArchiveCodec.MIME_TYPE_AURA,
+        overwriteFileId: String? = null,
+        onProgress: (Float) -> Unit = {}
+    ): Result<DriveBackupFile> = withContext(Dispatchers.IO) {
+        if (content.isEmpty()) {
+            val msg = "Cannot upload an empty backup file."
+            _state.update { it.copy(isBusy = false, lastError = msg, progressMessage = null) }
+            return@withContext Result.failure(IllegalArgumentException(msg))
+        }
+        val token = getValidAccessToken().getOrElse { err ->
+            _state.update { it.copy(isBusy = false, lastError = err.message, progressMessage = null) }
+            return@withContext Result.failure(err)
+        }
+
+        onProgress(0.15f)
+        _state.update { it.copy(isBusy = true, lastError = null, progressMessage = "Uploading $fileName to Google Drive...") }
+
+        try {
+            val metadata = JSONObject().apply {
+                put("name", fileName)
+                if (overwriteFileId == null) {
+                    put("parents", JSONArray(listOf("appDataFolder")))
+                }
+            }.toString()
+
+            val multipart = MultipartBody.Builder()
+                .setType("multipart/related".toMediaType())
+                .addPart(metadata.toRequestBody("application/json; charset=UTF-8".toMediaType()))
+                .addPart(content.toRequestBody(mimeType.ifBlank { "application/octet-stream" }.toMediaType()))
+                .build()
+
+            val uploadUrl = if (overwriteFileId != null) {
+                "$DRIVE_UPLOAD_ENDPOINT/$overwriteFileId?uploadType=multipart&fields=id,name,modifiedTime,size"
+            } else {
+                "$DRIVE_UPLOAD_ENDPOINT?uploadType=multipart&fields=id,name,modifiedTime,size"
+            }
+
+            val reqBuilder = Request.Builder()
+                .url(uploadUrl)
+                .header("Authorization", "Bearer $token")
+            val req = if (overwriteFileId != null) {
+                reqBuilder.patch(multipart).build()
+            } else {
+                reqBuilder.post(multipart).build()
+            }
+
+            onProgress(0.45f)
+            http.newCall(req).execute().use { resp ->
+                val body = resp.body?.string().orEmpty()
+                if (!resp.isSuccessful) {
+                    val detail = extractGoogleError(body) ?: "HTTP ${resp.code}"
+                    val msg = "Drive backup upload failed: $detail"
+                    _state.update { it.copy(isBusy = false, lastError = msg, progressMessage = null) }
+                    return@withContext Result.failure(IllegalStateException(msg))
+                }
+                val obj = JSONObject(body)
+                val uploadedId = obj.optString("id")
+                if (uploadedId.isBlank()) {
+                    val msg = "Drive upload did not return a valid file ID."
+                    _state.update { it.copy(isBusy = false, lastError = msg, progressMessage = null) }
+                    return@withContext Result.failure(IllegalStateException(msg))
+                }
+                val uploaded = DriveBackupFile(
+                    id = uploadedId,
+                    name = obj.optString("name", fileName),
+                    modifiedTime = obj.optString("modifiedTime", ""),
+                    sizeBytes = obj.optString("size", content.size.toString()).toLongOrNull()
+                        ?: content.size.toLong(),
+                    isAppDataFolder = true
+                )
+                onProgress(1f)
+                _state.update {
+                    it.copy(
+                        isBusy = false,
+                        progressMessage = "Uploaded ${uploaded.name} to Google Drive",
+                        lastError = null
+                    )
+                }
+                listBackupFiles()
+                Result.success(uploaded)
+            }
+        } catch (e: Exception) {
+            val msg = "Backup upload error: ${e.message ?: "check internet connection"}"
+            _state.update { it.copy(isBusy = false, lastError = msg, progressMessage = null) }
+            Result.failure(e)
+        }
+    }
+
+    /**
+     * Downloads raw bytes for a `.aura` ZIP archive or legacy `.json` backup from Google Drive.
+     */
+    suspend fun downloadBackupBytes(fileId: String): Result<ByteArray> = withContext(Dispatchers.IO) {
+        val token = getValidAccessToken().getOrElse { err ->
+            _state.update { it.copy(isBusy = false, lastError = err.message, progressMessage = null) }
+            return@withContext Result.failure(err)
+        }
+        _state.update { it.copy(isBusy = true, lastError = null, progressMessage = "Downloading backup from Google Drive...") }
+
+        try {
+            val req = Request.Builder()
+                .url("$DRIVE_FILES_ENDPOINT/$fileId?alt=media")
+                .header("Authorization", "Bearer $token")
+                .get()
+                .build()
+
+            http.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) {
+                    val body = resp.body?.string().orEmpty()
+                    val detail = extractGoogleError(body) ?: "HTTP ${resp.code}"
+                    val msg = "Drive download failed: $detail"
+                    _state.update { it.copy(isBusy = false, lastError = msg, progressMessage = null) }
+                    return@withContext Result.failure(IllegalStateException(msg))
+                }
+                val bytes = resp.body?.bytes() ?: ByteArray(0)
+                if (bytes.isEmpty()) {
+                    val msg = "Downloaded backup file is empty."
+                    _state.update { it.copy(isBusy = false, lastError = msg, progressMessage = null) }
+                    return@withContext Result.failure(IllegalStateException(msg))
+                }
+                _state.update { it.copy(isBusy = false, progressMessage = "Backup downloaded", lastError = null) }
+                Result.success(bytes)
+            }
+        } catch (e: Exception) {
+            val msg = "Backup download error: ${e.message ?: "network error"}"
+            _state.update { it.copy(isBusy = false, lastError = msg, progressMessage = null) }
+            Result.failure(e)
+        }
+    }
+
+    /**
+     * Permanently deletes a selected backup file from Google Drive `appDataFolder`.
+     */
+    suspend fun deleteBackupFile(fileId: String): Result<Unit> = withContext(Dispatchers.IO) {
+        val token = getValidAccessToken().getOrElse { err ->
+            _state.update { it.copy(isBusy = false, lastError = err.message, progressMessage = null) }
+            return@withContext Result.failure(err)
+        }
+        _state.update { it.copy(isBusy = true, lastError = null, progressMessage = "Deleting backup from Google Drive...") }
+
+        try {
+            val req = Request.Builder()
+                .url("$DRIVE_FILES_ENDPOINT/$fileId")
+                .header("Authorization", "Bearer $token")
+                .delete()
+                .build()
+
+            http.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful && resp.code != 204) {
+                    val body = resp.body?.string().orEmpty()
+                    val detail = extractGoogleError(body) ?: "HTTP ${resp.code}"
+                    val msg = "Could not delete Drive backup: $detail"
+                    _state.update { it.copy(isBusy = false, lastError = msg, progressMessage = null) }
+                    return@withContext Result.failure(IllegalStateException(msg))
+                }
+                _state.update { it.copy(isBusy = false, progressMessage = "Backup deleted from Google Drive", lastError = null) }
+                listBackupFiles()
+                Result.success(Unit)
+            }
+        } catch (e: Exception) {
+            val msg = "Drive delete error: ${e.message ?: "network error"}"
+            _state.update { it.copy(isBusy = false, lastError = msg, progressMessage = null) }
+            Result.failure(e)
+        }
+    }
+
+    /**
      * Optional upload for personal media/documents (Video, Audio, Image, Document).
      * Requires the user to have granted optional `drive.file` scope; clearly explains if scope/size prevents upload.
      */

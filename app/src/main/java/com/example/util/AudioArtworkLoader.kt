@@ -39,9 +39,11 @@ object AudioArtworkLoader {
         (maxKb / 12).coerceIn(4 * 1024, 24 * 1024)
     }
 
-    private val memoryCache = object : LruCache<String, Bitmap>(memoryCacheBytes) {
-        override fun sizeOf(key: String, value: Bitmap): Int {
-            return (value.byteCount / 1024).coerceAtLeast(1)
+    private val memoryCache: LruCache<String, Bitmap> by lazy {
+        object : LruCache<String, Bitmap>(memoryCacheBytes) {
+            override fun sizeOf(key: String, value: Bitmap): Int {
+                return (value.byteCount / 1024).coerceAtLeast(1)
+            }
         }
     }
 
