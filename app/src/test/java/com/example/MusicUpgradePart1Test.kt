@@ -27,7 +27,7 @@ class MusicUpgradePart1Test {
         addedAt: Long = 1000L,
         uri: String = "content://media/external/audio/media/1",
         isFavorite: Boolean = false,
-        lastPlayedPosition: Float = 0f
+        lastPlayedPosition: Long = 0L
     ) = MediaItem(
         id = id,
         name = name,
@@ -64,7 +64,7 @@ class MusicUpgradePart1Test {
         assertTrue(AuraRepository.hasMediaChanged(original, original.copy(isFavorite = true)))
         assertTrue(AuraRepository.hasMediaChanged(original, original.copy(name = "Renamed")))
         assertTrue(AuraRepository.hasMediaChanged(original, original.copy(folder = "Music")))
-        assertTrue(AuraRepository.hasMediaChanged(original, original.copy(lastPlayedPosition = 42.5f)))
+        assertTrue(AuraRepository.hasMediaChanged(original, original.copy(lastPlayedPosition = 42L)))
     }
 
     @Test
