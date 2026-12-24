@@ -129,9 +129,9 @@ class AdvancedUpgradeTest {
 
     @Test
     fun smartSongSortingSupportsRecentMostPlayedDurationAndDefaults() {
-        val t1 = MediaItem(id = "1", name = "Alpha", type = "audio", uri = "u1", duration = 120L, playCount = 2, lastPlayedAt = 1_000L, addedAt = 100L)
-        val t2 = MediaItem(id = "2", name = "Gamma", type = "audio", uri = "u2", duration = 300L, playCount = 15, lastPlayedAt = 5_000L, addedAt = 300L)
-        val t3 = MediaItem(id = "3", name = "Beta", type = "audio", uri = "u3", duration = 210L, playCount = 7, lastPlayedAt = 9_000L, addedAt = 200L)
+        val t1 = MediaItem(id = "1", name = "Alpha", type = "audio", size = 3_500_000L, uri = "u1", duration = 120L, playCount = 2, lastPlayedAt = 1_000L, addedAt = 100L)
+        val t2 = MediaItem(id = "2", name = "Gamma", type = "audio", size = 5_200_000L, uri = "u2", duration = 300L, playCount = 15, lastPlayedAt = 5_000L, addedAt = 300L)
+        val t3 = MediaItem(id = "3", name = "Beta", type = "audio", size = 4_100_000L, uri = "u3", duration = 210L, playCount = 7, lastPlayedAt = 9_000L, addedAt = 200L)
         val all = listOf(t1, t2, t3)
 
         assertEquals(listOf("3", "2", "1"), filterAndSortMusicTracks(all, "", "recent_played").map { it.id })
