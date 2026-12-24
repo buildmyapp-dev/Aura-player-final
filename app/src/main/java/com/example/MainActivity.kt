@@ -704,88 +704,10 @@ fun AuraMainApp(
                         }
                     }
                 ) { innerPadding ->
-                    val swipeEnabled = !isFullScreenOverlayOpen &&
-                        playingVideoItem == null &&
-                        !playerState.isFullPlayerOpen &&
-                        (currentTab == "music" || currentTab == "video" || currentTab == "notebook")
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(if (isMoreDetailOpen) androidx.compose.foundation.layout.PaddingValues(0.dp) else innerPadding)
-                            .pointerInput(currentTab, notebookHubSection, swipeEnabled) {
-                                if (!swipeEnabled) return@pointerInput
-                                val thresholdPx = 88.dp.toPx()
-                                awaitEachGesture {
-                                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Final)
-                                    val pointerId = down.id
-                                    val startX = down.position.x
-                                    val startY = down.position.y
-                                    var totalDx = 0f
-                                    var totalDy = 0f
-                                    var aborted = false
-
-                                    while (true) {
-                                        val event = awaitPointerEvent(pass = PointerEventPass.Final)
-                                        val change = event.changes.firstOrNull { it.id == pointerId } ?: break
-                                        // If any inner child (scroll, slider, chip row, seekbar, text select) consumed the drag, abort
-                                        if (change.isConsumed && kotlin.math.abs(change.position.x - startX) > 12f) {
-                                            aborted = true
-                                            break
-                                        }
-                                        totalDx = change.position.x - startX
-                                        totalDy = change.position.y - startY
-                                        if (!change.pressed) break
-                                        // Abort early if clearly vertical scrolling
-                                        if (kotlin.math.abs(totalDy) > 36f && kotlin.math.abs(totalDy) > kotlin.math.abs(totalDx)) {
-                                            aborted = true
-                                            break
-                                        }
-                                    }
-
-                                    if (!aborted &&
-                                        kotlin.math.abs(totalDx) > thresholdPx &&
-                                        kotlin.math.abs(totalDx) > kotlin.math.abs(totalDy) * 1.65f
-                                    ) {
-                                        if (totalDx < 0f) {
-                                            // Swipe LEFT: Music -> Video -> Notebook -> Hisab
-                                            when (currentTab) {
-                                                "music" -> {
-                                                    currentTab = "video"
-                                                    subSectionCursorKey = "video"
-                                                }
-                                                "video" -> {
-                                                    currentTab = "notebook"
-                                                    notebookHubSection = "notebook"
-                                                    subSectionCursorKey = "notebook:notebook"
-                                                }
-                                                "notebook" -> {
-                                                    if (notebookHubSection == "notebook") {
-                                                        notebookHubSection = "hisab"
-                                                        subSectionCursorKey = "notebook:hisab"
-                                                    }
-                                                }
-                                            }
-                                        } else {
-                                            // Swipe RIGHT: Hisab -> Notebook -> Video -> Music
-                                            when (currentTab) {
-                                                "notebook" -> {
-                                                    if (notebookHubSection == "hisab") {
-                                                        notebookHubSection = "notebook"
-                                                        subSectionCursorKey = "notebook:notebook"
-                                                    } else {
-                                                        currentTab = "video"
-                                                        subSectionCursorKey = "video"
-                                                    }
-                                                }
-                                                "video" -> {
-                                                    currentTab = "music"
-                                                    subSectionCursorKey = "music:$musicSubTab"
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
                     ) {
                         when (currentTab) {
                             "music" -> {

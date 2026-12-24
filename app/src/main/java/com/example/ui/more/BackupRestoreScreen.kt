@@ -113,6 +113,7 @@ fun BackupRestoreScreen(
     repository: AuraRepository,
     backupManager: AuraBackupManager,
     uiSettings: AuraUiSettings,
+    onOpenGoogleDrive: (() -> Unit)? = null,
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
@@ -325,6 +326,46 @@ fun BackupRestoreScreen(
                     TextButton(onClick = { statusBanner = null }) {
                         Text("OK", color = accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     }
+                }
+            }
+        }
+
+        if (onOpenGoogleDrive != null) {
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = palette.surfaceElevated.copy(alpha = 0.92f),
+                border = BorderStroke(1.dp, CyanNeon.copy(alpha = 0.45f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .clickable(onClick = onOpenGoogleDrive)
+            ) {
+                Row(
+                    modifier = Modifier.padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(Icons.Default.Backup, contentDescription = null, tint = CyanNeon, modifier = Modifier.size(20.dp))
+                        Column {
+                            Text(
+                                text = "Google Drive Cloud Backup",
+                                color = palette.textPrimary,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "Notebook & My Hisab only • Verified byte-size uploads",
+                                color = palette.textSecondary,
+                                fontSize = 11.sp
+                            )
+                        }
+                    }
+                    Text("Open", color = CyanNeon, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }

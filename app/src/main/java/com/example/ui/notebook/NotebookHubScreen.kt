@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Notes
@@ -23,6 +25,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,11 +44,13 @@ import com.example.data.repository.AuraRepository
 import com.example.ui.hisab.HisabDashboardScreen
 import com.example.ui.theme.EmeraldNeon
 import com.example.ui.theme.LocalAuraPalette
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
 
 /**
- * Clean dual-section hub inside the Notebook tab:
- *   LEFT  : Notebook (personal full-screen notes, draft recovery, bottom-right FAB)
- *   RIGHT : My Hisab (independent digital credit ledger, PDF statements, WhatsApp/SMS reminders)
+ * Clean dual-section hub inside the Notebook tab with smooth HorizontalPager swipe navigation:
+ *   PAGE 0 (LEFT)  : Notebook (personal full-screen notes, draft recovery, bottom-right FAB)
+ *   PAGE 1 (RIGHT) : My Hisab (independent digital credit ledger, PDF statements, WhatsApp/SMS reminders)
  */
 @Composable
 fun NotebookHubScreen(
@@ -61,8 +68,30 @@ fun NotebookHubScreen(
     onRequestNotificationPermission: (onResult: (Boolean) -> Unit) -> Unit
 ) {
     val palette = LocalAuraPalette.current
-    val isHisab = activeSection == "hisab"
+    val scope = rememberCoroutineScope()
+    val targetPage = if (activeSection == "hisab") 1 else 0
+    val pagerState = rememberPagerState(initialPage = targetPage, pageCount = { 2 })
+    val isHisab = pagerState.currentPage == 1
     val hisabAccent = if (palette.isLight) Color(0xFF047857) else EmeraldNeon
+
+    // Sync external tab/voice/intent switches smoothly into pager
+    LaunchedEffect(targetPage) {
+        if (pagerState.currentPage != targetPage && !pagerState.isScrollInProgress) {
+            pagerState.animateScrollToPage(targetPage)
+        }
+    }
+
+    // Sync user swipe gestures cleanly back to parent hub state
+    LaunchedEffect(pagerState) {
+        snapshotFlow { pagerState.settledPage }
+            .distinctUntilChanged()
+            .collect { settled ->
+                val section = if (settled == 1) "hisab" else "notebook"
+                if (section != activeSection) {
+                    onSectionChange(section)
+                }
+            }
+    }
 
     Column(modifier = Modifier.fillMaxSize()) {
         // Compact Unified Top Header + Independent Left/Right Section Switcher (reserves end space for QR pin)
@@ -134,7 +163,10 @@ fun NotebookHubScreen(
                         selected = !isHisab,
                         accent = palette.primaryAccent,
                         testTag = "hub_tab_notebook",
-                        onClick = { onSectionChange("notebook") },
+                        onClick = {
+                            onSectionChange("notebook")
+                            scope.launch { pagerState.animateScrollToPage(0) }
+                        },
                         modifier = Modifier.weight(1f)
                     )
                     HubSegmentButton(
@@ -143,36 +175,43 @@ fun NotebookHubScreen(
                         selected = isHisab,
                         accent = hisabAccent,
                         testTag = "hub_tab_my_hisab",
-                        onClick = { onSectionChange("hisab") },
+                        onClick = {
+                            onSectionChange("hisab")
+                            scope.launch { pagerState.animateScrollToPage(1) }
+                        },
                         modifier = Modifier.weight(1f)
                     )
                 }
             }
         }
 
-        // Completely independent content area
-        Box(
+        // Smooth HorizontalPager between Notebook and My Hisab
+        HorizontalPager(
+            state = pagerState,
+            beyondViewportPageCount = 1,
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
-        ) {
-            if (!isHisab) {
-                NotebookScreen(
-                    notes = notes,
-                    repository = repository,
-                    preferences = preferences,
-                    uiSettings = uiSettings,
-                    onCreateNewNote = onCreateNewNote,
-                    onOpenNote = onOpenNote,
-                    onRestoreDraft = onRestoreDraft
-                )
-            } else {
-                HisabDashboardScreen(
-                    repository = repository,
-                    uiSettings = uiSettings,
-                    onOpenCustomerDetail = onOpenHisabCustomer,
-                    onRequestNotificationPermission = onRequestNotificationPermission
-                )
+        ) { page ->
+            Box(modifier = Modifier.fillMaxSize()) {
+                if (page == 0) {
+                    NotebookScreen(
+                        notes = notes,
+                        repository = repository,
+                        preferences = preferences,
+                        uiSettings = uiSettings,
+                        onCreateNewNote = onCreateNewNote,
+                        onOpenNote = onOpenNote,
+                        onRestoreDraft = onRestoreDraft
+                    )
+                } else {
+                    HisabDashboardScreen(
+                        repository = repository,
+                        uiSettings = uiSettings,
+                        onOpenCustomerDetail = onOpenHisabCustomer,
+                        onRequestNotificationPermission = onRequestNotificationPermission
+                    )
+                }
             }
         }
     }

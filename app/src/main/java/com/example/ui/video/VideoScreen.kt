@@ -30,6 +30,8 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -65,12 +67,14 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -111,6 +115,7 @@ import com.example.util.PermanentDeleteOutcome
 import com.example.util.formatMediaDuration
 import com.example.util.formatMediaSize
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import java.io.File
 
@@ -139,6 +144,22 @@ fun VideoScreen(
     var selectedFolder by remember { mutableStateOf<String?>(null) }
     var searchQuery by remember { mutableStateOf("") }
     var sortOrder by remember { mutableStateOf("date") } // "date", "name", "size"
+    val videoTabs = remember { listOf("folders", "all") }
+    val videoPagerState = rememberPagerState(initialPage = 0, pageCount = { videoTabs.size })
+
+    LaunchedEffect(videoPagerState) {
+        snapshotFlow { videoPagerState.settledPage }
+            .distinctUntilChanged()
+            .collect { page ->
+                if (selectedFolder == null) {
+                    val tabId = videoTabs[page]
+                    if (activeSubTab != tabId) {
+                        activeSubTab = tabId
+                        onSectionKeyChanged("video:$tabId")
+                    }
+                }
+            }
+    }
 
     // Dialog states
     var lockTargetVideo by remember { mutableStateOf<MediaItem?>(null) }
@@ -334,6 +355,8 @@ fun VideoScreen(
                                 activeSubTab = tabId
                                 selectedFolder = null
                                 onSectionKeyChanged("video:$tabId")
+                                val targetIdx = videoTabs.indexOf(tabId).coerceAtLeast(0)
+                                scope.launch { videoPagerState.animateScrollToPage(targetIdx) }
                             }
                             .testTag("video_tab_$tabId")
                     ) {
@@ -479,10 +502,20 @@ fun VideoScreen(
                 }
             }
 
+            // Smooth HorizontalPager between Folders (0) and All Videos (1); swipe pauses during folder drill-down
+            HorizontalPager(
+                state = videoPagerState,
+                userScrollEnabled = selectedFolder == null,
+                beyondViewportPageCount = 1,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+            ) { pageIndex ->
+                Column(modifier = Modifier.fillMaxSize()) {
             // ==================================================================
             // VIEW 1: VIDEO FOLDERS (DEFAULT)
             // ==================================================================
-            if (activeSubTab == "folders" && selectedFolder == null) {
+            if (pageIndex == 0 && selectedFolder == null) {
                 if (foldersMap.isEmpty()) {
                     Box(
                         modifier = Modifier
@@ -637,7 +670,7 @@ fun VideoScreen(
             // ==================================================================
             // VIEW 2: ALL VIDEOS / FOLDER CONTENTS GRID
             // ==================================================================
-            if (activeSubTab == "all" || selectedFolder != null) {
+            if (pageIndex == 1 || selectedFolder != null) {
                 if (displayedVideos.isEmpty()) {
                     Box(
                         modifier = Modifier
@@ -841,6 +874,8 @@ fun VideoScreen(
                             }
                         }
                     }
+                }
+            }
                 }
             }
         }

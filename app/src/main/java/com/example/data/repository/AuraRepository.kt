@@ -344,6 +344,9 @@ class AuraRepository(private val context: Context) {
                     ?: existingByUri[contentUri]
                     ?: (fingerprint?.let { existingByFingerprint[it] })
 
+                val fileChanged = previous != null && (
+                    previous.size != sizeBytes || previous.duration != durationSec
+                )
                 outMap[contentUri] = MediaItem(
                     id = itemId,
                     name = cleanTitle,
@@ -361,8 +364,8 @@ class AuraRepository(private val context: Context) {
                     lastPlayedPosition = previous?.lastPlayedPosition ?: 0L,
                     playCount = previous?.playCount ?: 0,
                     lastPlayedAt = previous?.lastPlayedAt ?: 0L,
-                    introDetectedStartMs = previous?.introDetectedStartMs ?: -1L,
-                    introManualStartMs = previous?.introManualStartMs ?: -1L,
+                    introDetectedStartMs = if (fileChanged) -1L else (previous?.introDetectedStartMs ?: -1L),
+                    introManualStartMs = if (fileChanged) -1L else (previous?.introManualStartMs ?: -1L),
                     introSkipDisabled = previous?.introSkipDisabled ?: false
                 )
             }

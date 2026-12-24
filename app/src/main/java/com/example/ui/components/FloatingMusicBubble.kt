@@ -197,10 +197,10 @@ fun FloatingMusicBubbleOverlay(
     val wrapperSize = bubbleDiameter + 14.dp
     val statusTopPx = WindowInsets.statusBars.getTop(density).toFloat()
     val navBottomPx = WindowInsets.navigationBars.getBottom(density).toFloat()
-    val sideMarginPx = with(density) { 8.dp.toPx() }
-    val restBottomSafePaddingPx = navBottomPx + with(density) { 86.dp.toPx() }
-    val dragBottomLimitPx = navBottomPx + with(density) { 12.dp.toPx() }
-    val topSafePaddingPx = statusTopPx + with(density) { 10.dp.toPx() }
+    val sideMarginPx = with(density) { 12.dp.toPx() }
+    val restBottomSafePaddingPx = navBottomPx + with(density) { 108.dp.toPx() }
+    val dragBottomLimitPx = navBottomPx + with(density) { 14.dp.toPx() }
+    val topSafePaddingPx = statusTopPx + with(density) { 12.dp.toPx() }
 
     val dismissTargetFromBottomPx = navBottomPx + with(density) { 64.dp.toPx() }
     val dismissCaptureRadiusPx = with(density) { 74.dp.toPx() }

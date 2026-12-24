@@ -110,9 +110,26 @@ class AuraAudioPlayer(private val context: Context) {
 
     var onPersistLastTrack: ((String?, Float) -> Unit)? = null
     var isSmartIntroSkipEnabled: (() -> Boolean)? = null
+    var getIntroConfidence: ((MediaItem) -> Float)? = null
+    var getIntroFingerprintFresh: ((MediaItem) -> Boolean)? = null
     var onAnalyzeIntroRequested: ((MediaItem) -> Unit)? = null
     var onTrackStartedPlaying: ((MediaItem) -> Unit)? = null
     var onTrackPlayCountThresholdReached: ((MediaItem) -> Unit)? = null
+
+    companion object {
+        /**
+         * Meaningful playback duration threshold before incrementing a song's play count.
+         * Prevents brief accidental taps from inflating Most Played sorting.
+         */
+        fun computePlayCountThresholdMs(totalDurationMs: Long): Long {
+            val safeTotal = totalDurationMs.coerceAtLeast(1_000L)
+            return if (safeTotal < 15_000L) {
+                (safeTotal / 2L).coerceAtLeast(3_000L)
+            } else {
+                (safeTotal / 3L).coerceIn(10_000L, 30_000L)
+            }
+        }
+    }
 
     private var mediaPlayer: MediaPlayer? = null
     private var audioEqualizer: Equalizer? = null
@@ -262,7 +279,7 @@ class AuraAudioPlayer(private val context: Context) {
                                     val activeTrack = snapshot.currentTrack
                                     if (activeTrack != null && !playCountRecordedForSession && activeTrack.type == "audio") {
                                         val totalMs = (totalSec * 1000f).toLong().coerceAtLeast(1_000L)
-                                        val thresholdMs = (totalMs / 3L).coerceIn(5_000L, 30_000L)
+                                        val thresholdMs = computePlayCountThresholdMs(totalMs)
                                         if (sessionPlayedMs >= thresholdMs) {
                                             playCountRecordedForSession = true
                                             onTrackPlayCountThresholdReached?.invoke(activeTrack)
@@ -302,13 +319,23 @@ class AuraAudioPlayer(private val context: Context) {
         val smartIntroOn = isSmartIntroSkipEnabled?.invoke() == true
         val effectiveStartSec = if (startPosSec <= 0.05f && smartIntroOn && track.type == "audio") {
             val durMs = track.duration.coerceAtLeast(0L) * 1000L
-            val smartMs = SmartIntroSkipEngine.computeEffectivePlaybackStartMs(
-                detectedVocalStartMs = track.introDetectedStartMs,
-                manualStartMs = track.introManualStartMs,
-                disabledForSong = track.introSkipDisabled,
-                durationMs = durMs
-            )
-            if (track.introDetectedStartMs < 0L && track.introManualStartMs < 0L && !track.introSkipDisabled) {
+            val isFresh = getIntroFingerprintFresh?.invoke(track) ?: (track.introDetectedStartMs >= 0L)
+            val confidence = getIntroConfidence?.invoke(track) ?: if (track.introDetectedStartMs >= 0L) 0.8f else 0f
+            val smartMs = if (isFresh || track.introManualStartMs >= 0L) {
+                SmartIntroSkipEngine.computeEffectivePlaybackStartMs(
+                    detectedVocalStartMs = track.introDetectedStartMs,
+                    manualStartMs = track.introManualStartMs,
+                    disabledForSong = track.introSkipDisabled,
+                    durationMs = durMs,
+                    confidence = confidence
+                )
+            } else {
+                0L
+            }
+            if ((!isFresh || track.introDetectedStartMs < 0L) &&
+                track.introManualStartMs < 0L &&
+                !track.introSkipDisabled
+            ) {
                 // Analyze asynchronously on background thread so playback starts with zero delay
                 onAnalyzeIntroRequested?.invoke(track)
             }

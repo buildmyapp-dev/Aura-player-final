@@ -127,7 +127,7 @@ import kotlinx.coroutines.launch
 
 enum class MoreDetailSection(val title: String) {
     BACKUP_RESTORE("Local Backup & Restore"),
-    GOOGLE_DRIVE("Local Backup & Restore"),
+    GOOGLE_DRIVE("Google Drive Backup"),
     GEMINI_ASSISTANT("Intelligent App Assistant"),
     VOICE_CONTROL("Hey Jarvis Voice Control"),
     PERFORMANCE_HAPTICS("Performance, 90 FPS & Haptics"),
@@ -176,11 +176,20 @@ fun MoreScreen(
     // If a dedicated detail screen is open, render it full-screen
     if (activeDetailSection != null) {
         when (activeDetailSection) {
-            MoreDetailSection.BACKUP_RESTORE,
-            MoreDetailSection.GOOGLE_DRIVE -> {
+            MoreDetailSection.BACKUP_RESTORE -> {
                 BackupRestoreScreen(
                     repository = repository,
                     backupManager = backupManager,
+                    uiSettings = uiSettings,
+                    onOpenGoogleDrive = { onSelectDetailSection(MoreDetailSection.GOOGLE_DRIVE) },
+                    onBack = { onSelectDetailSection(null) }
+                )
+            }
+            MoreDetailSection.GOOGLE_DRIVE -> {
+                GoogleDriveScreen(
+                    driveClient = googleDriveClient,
+                    backupManager = backupManager,
+                    preferences = preferences,
                     uiSettings = uiSettings,
                     onBack = { onSelectDetailSection(null) }
                 )

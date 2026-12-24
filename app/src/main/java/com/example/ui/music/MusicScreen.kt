@@ -30,6 +30,8 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -75,12 +77,14 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -124,6 +128,7 @@ import com.example.util.PermanentDeleteOutcome
 import com.example.util.formatMediaDuration
 import com.example.util.formatMediaSize
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
 private data class MusicGroupFilter(
@@ -180,10 +185,13 @@ internal fun filterAndSortMusicTracks(
 }
 
 internal fun nextMusicSortOrder(current: String): String = when (current) {
+    "most_played" -> "recent_played"
+    "recent_played" -> "name"
     "name" -> "name_desc"
     "name_desc" -> "date"
-    "date" -> "folder"
-    else -> "name"
+    "date" -> "duration"
+    "duration" -> "folder"
+    else -> "most_played"
 }
 
 internal fun musicSortChipLabel(sortOrder: String): String = when (sortOrder) {
@@ -245,6 +253,32 @@ fun MusicScreen(
     var isSelectionMode by remember { mutableStateOf(false) }
     var selectedTrackIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var showBulkDeleteConfirm by remember { mutableStateOf(false) }
+
+    val musicTabIds = remember { listOf("songs", "favorites", "playlists", "folders", "artists", "albums") }
+    val musicPagerState = rememberPagerState(
+        initialPage = musicTabIds.indexOf(activeSubTab).coerceAtLeast(0),
+        pageCount = { musicTabIds.size }
+    )
+
+    LaunchedEffect(activeSubTab) {
+        val target = musicTabIds.indexOf(activeSubTab).coerceAtLeast(0)
+        if (musicPagerState.currentPage != target && !musicPagerState.isScrollInProgress) {
+            musicPagerState.animateScrollToPage(target)
+        }
+    }
+
+    LaunchedEffect(musicPagerState) {
+        snapshotFlow { musicPagerState.settledPage }
+            .distinctUntilChanged()
+            .collect { page ->
+                if (groupFilter == null && !isSelectionMode) {
+                    val tabId = musicTabIds[page]
+                    if (tabId != activeSubTab) {
+                        onSubTabChange(tabId)
+                    }
+                }
+            }
+    }
 
     // Dialogs & Toast
     var infoTargetTrack by remember { mutableStateOf<MediaItem?>(null) }
@@ -502,6 +536,8 @@ fun MusicScreen(
                             .clickable {
                                 onSubTabChange(tabId)
                                 groupFilter = null
+                                val targetIdx = musicTabIds.indexOf(tabId).coerceAtLeast(0)
+                                scope.launch { musicPagerState.animateScrollToPage(targetIdx) }
                             }
                             .testTag("music_tab_$tabId")
                     ) {
@@ -758,10 +794,10 @@ fun MusicScreen(
                             modifier = Modifier.background(palette.surfaceElevated)
                         ) {
                             val sortOptions = listOf(
-                                "recent_played" to "Recently Played",
                                 "most_played" to "Most Played",
-                                "date" to "Recently Added",
+                                "recent_played" to "Recently Played",
                                 "name" to "A–Z",
+                                "date" to "Newest",
                                 "name_desc" to "Z–A",
                                 "duration" to "Duration",
                                 "folder" to "Folder"
@@ -798,10 +834,38 @@ fun MusicScreen(
                 }
             }
 
+            // Smooth HorizontalPager across Songs, Favorites, Playlists, Folders, Artists, Albums
+            // Swipe pauses cleanly while inside a drill-down folder/playlist or multi-selection mode.
+            HorizontalPager(
+                state = musicPagerState,
+                userScrollEnabled = groupFilter == null && !isSelectionMode,
+                beyondViewportPageCount = 1,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+            ) { pageIndex ->
+                val pageTabId = musicTabIds[pageIndex]
+                val pageShowingTrackList = pageTabId == "songs" || pageTabId == "favorites" || groupFilter != null
+                val pageBaseSource = remember(allAudio, favoriteAudio, groupFilter, playlistTrackRefs, pageTabId) {
+                    when {
+                        groupFilter != null -> baseTrackSource
+                        pageTabId == "favorites" -> favoriteAudio
+                        else -> allAudio
+                    }
+                }
+                val displayedTracks = remember(pageBaseSource, searchQuery, musicSortOrder, customLabels) {
+                    filterAndSortMusicTracks(
+                        source = pageBaseSource,
+                        query = searchQuery,
+                        sortOrder = musicSortOrder,
+                        customLabels = customLabels
+                    )
+                }
+                Column(modifier = Modifier.fillMaxSize()) {
             // ==================================================================
             // VIEW 1: SONGS / FAVORITES / GROUP DRILL-DOWN LIST
             // ==================================================================
-            if (showingTrackList) {
+            if (pageShowingTrackList) {
                 if (displayedTracks.isEmpty()) {
                     if (!hasLoadedCachedAudio && groupFilter == null && searchQuery.isBlank()) {
                         // Brief placeholder while Room emits the cached library (no false "No Audio" flash)
@@ -825,7 +889,7 @@ fun MusicScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             when {
-                                activeSubTab == "favorites" -> AuraEmptyStateCard(
+                                pageTabId == "favorites" -> AuraEmptyStateCard(
                                     icon = Icons.Default.Favorite,
                                     title = "No Favorite Songs Yet",
                                     subtitle = "Tap the heart button on any song card—or long-press a song—to keep your favorites here permanently.",
@@ -1198,7 +1262,7 @@ fun MusicScreen(
             // ==================================================================
             // VIEW 2: PLAYLISTS (CREATE, EDIT, RENAME, DELETE)
             // ==================================================================
-            if (activeSubTab == "playlists" && groupFilter == null) {
+            if (pageTabId == "playlists" && groupFilter == null) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1344,7 +1408,7 @@ fun MusicScreen(
             // ==================================================================
             // VIEW 3: FOLDERS
             // ==================================================================
-            if (activeSubTab == "folders" && groupFilter == null) {
+            if (pageTabId == "folders" && groupFilter == null) {
                 if (foldersMap.isEmpty()) {
                     Box(
                         modifier = Modifier
@@ -1471,7 +1535,7 @@ fun MusicScreen(
             // ==================================================================
             // VIEW 4: ARTISTS
             // ==================================================================
-            if (activeSubTab == "artists" && groupFilter == null) {
+            if (pageTabId == "artists" && groupFilter == null) {
                 if (artistsMap.isEmpty()) {
                     Box(
                         modifier = Modifier
@@ -1593,7 +1657,7 @@ fun MusicScreen(
             // ==================================================================
             // VIEW 5: ALBUMS (with Real Embedded Album Art)
             // ==================================================================
-            if (activeSubTab == "albums" && groupFilter == null) {
+            if (pageTabId == "albums" && groupFilter == null) {
                 if (albumsMap.isEmpty()) {
                     Box(
                         modifier = Modifier
@@ -1711,6 +1775,8 @@ fun MusicScreen(
                             }
                         }
                     }
+                }
+            }
                 }
             }
         }
