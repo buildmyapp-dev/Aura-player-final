@@ -277,7 +277,7 @@ fun IntroSkipAdjustDialog(
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = track.artist,
+                            text = track.artist?.takeIf { it.isNotBlank() } ?: "Unknown Artist",
                             color = Color(0xFF94A3B8),
                             fontSize = 10.sp,
                             maxLines = 1,
@@ -737,6 +737,11 @@ fun IntroSkipAdjustDialog(
                     Button(
                         onClick = {
                             val persistedManualMs = if (isManualMode && !disabledForSong) selectedIntroMs else -1L
+                            val feedback = when {
+                                disabledForSong -> "Skip Intro disabled for this song"
+                                persistedManualMs >= 0L -> "Saved permanent intro skip at ${SmartIntroSkipEngine.formatMsShort(persistedManualMs)}"
+                                else -> "Automatic Skip Intro active"
+                            }
                             scope.launch {
                                 repository.updateManualIntroSetting(
                                     id = track.id,
@@ -750,14 +755,9 @@ fun IntroSkipAdjustDialog(
                                         introSkipDisabled = disabledForSong
                                     )
                                 )
+                                onFeedback(feedback)
+                                onDismiss()
                             }
-                            val feedback = when {
-                                disabledForSong -> "Skip Intro disabled for this song"
-                                persistedManualMs >= 0L -> "Saved permanent intro skip at ${SmartIntroSkipEngine.formatMsShort(persistedManualMs)}"
-                                else -> "Automatic Skip Intro active"
-                            }
-                            onFeedback(feedback)
-                            onDismiss()
                         },
                         colors = ButtonDefaults.buttonColors(
                             containerColor = CyanNeon,
