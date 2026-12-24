@@ -784,7 +784,7 @@ private fun SettingsDashboardCard(
 }
 
 @Composable
-private fun MoreDetailScaffold(
+internal fun MoreDetailScaffold(
     title: String,
     subtitle: String,
     onBack: () -> Unit,
