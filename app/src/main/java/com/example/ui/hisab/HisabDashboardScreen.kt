@@ -24,6 +24,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ReceiptLong
+import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
@@ -32,9 +34,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.PictureAsPdf
-import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Sort
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -374,7 +374,7 @@ fun HisabDashboardScreen(
                             },
                             modifier = Modifier.testTag("hisab_sort_button")
                         ) {
-                            Icon(Icons.Default.Sort, contentDescription = "Sort parties", tint = receivableAccent)
+                            Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = "Sort parties", tint = receivableAccent)
                         }
                     }
                 }
@@ -576,7 +576,7 @@ fun HisabDashboardScreen(
                                             ) {
                                                 DropdownMenuItem(
                                                     text = { Text("Open Account Details", color = palette.textPrimary) },
-                                                    leadingIcon = { Icon(Icons.Default.ReceiptLong, null, tint = palette.primaryAccent) },
+                                                    leadingIcon = { Icon(Icons.AutoMirrored.Filled.ReceiptLong, null, tint = palette.primaryAccent) },
                                                     onClick = {
                                                         menuOpen = false
                                                         onOpenCustomerDetail(customer.id)
@@ -630,7 +630,7 @@ fun HisabDashboardScreen(
                         if (filteredTransactions.isEmpty()) {
                             item(key = "hisab_empty_tx") {
                                 AuraEmptyStateCard(
-                                    icon = Icons.Default.ReceiptLong,
+                                    icon = Icons.AutoMirrored.Filled.ReceiptLong,
                                     title = "No Transactions Found",
                                     subtitle = "Open any customer to record Received or Given entries.",
                                     accentColor = VioletNeon

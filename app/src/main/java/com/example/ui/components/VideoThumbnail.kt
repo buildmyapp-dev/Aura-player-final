@@ -72,10 +72,8 @@ private suspend fun loadVideoThumbnail(context: Context, uriString: String): Bit
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && uriString.startsWith("content://")) {
             try {
                 val bmp = context.contentResolver.loadThumbnail(uri, Size(360, 240), null)
-                if (bmp != null) {
-                    VideoThumbnailCache.put(uriString, bmp)
-                    return@withContext bmp
-                }
+                VideoThumbnailCache.put(uriString, bmp)
+                return@withContext bmp
             } catch (_: Exception) {
                 // Fall back to MediaMetadataRetriever below
             }

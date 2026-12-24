@@ -35,6 +35,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
@@ -49,7 +50,6 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.Sort
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
@@ -467,7 +467,7 @@ fun VideoScreen(
                         .testTag("video_sort_button")
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Default.Sort, contentDescription = "Sort videos", tint = palette.primaryAccent, modifier = Modifier.size(20.dp))
+                        Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = "Sort videos", tint = palette.primaryAccent, modifier = Modifier.size(20.dp))
                     }
                 }
             }

@@ -37,7 +37,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
+import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.Check
@@ -54,14 +56,12 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SelectAll
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Shuffle
-import androidx.compose.material.icons.filled.Sort
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -185,13 +185,10 @@ internal fun filterAndSortMusicTracks(
 }
 
 internal fun nextMusicSortOrder(current: String): String = when (current) {
-    "most_played" -> "recent_played"
-    "recent_played" -> "name"
     "name" -> "name_desc"
     "name_desc" -> "date"
-    "date" -> "duration"
-    "duration" -> "folder"
-    else -> "most_played"
+    "date" -> "folder"
+    else -> "name"
 }
 
 internal fun musicSortChipLabel(sortOrder: String): String = when (sortOrder) {
@@ -778,7 +775,7 @@ fun MusicScreen(
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(Icons.Default.Sort, contentDescription = "Sort songs", tint = palette.primaryAccent, modifier = Modifier.size(16.dp))
+                                Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = "Sort songs", tint = palette.primaryAccent, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(5.dp))
                                 Text(
                                     text = musicSortChipLabel(musicSortOrder),
@@ -1197,7 +1194,7 @@ fun MusicScreen(
                                                 DropdownMenuItem(
                                                     text = { Text("Add to Playlist", color = palette.textPrimary) },
                                                     leadingIcon = {
-                                                        Icon(Icons.Default.PlaylistAdd, contentDescription = null, tint = EmeraldNeon)
+                                                        Icon(Icons.AutoMirrored.Filled.PlaylistAdd, contentDescription = null, tint = EmeraldNeon)
                                                     },
                                                     onClick = {
                                                         isMenuOpen = false

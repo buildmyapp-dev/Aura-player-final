@@ -149,7 +149,11 @@ class IntroAndDriveSafetyTest {
         )
         val sorted = filterAndSortMusicTracks(tracks, query = "", sortOrder = "most_played")
         assertEquals(listOf("c", "b", "a", "d"), sorted.map { it.id })
-        assertEquals("recent_played", nextMusicSortOrder("most_played"))
+        assertEquals("name", nextMusicSortOrder("most_played"))
+        assertEquals("name_desc", nextMusicSortOrder("name"))
+        assertEquals("date", nextMusicSortOrder("name_desc"))
+        assertEquals("folder", nextMusicSortOrder("date"))
+        assertEquals("name", nextMusicSortOrder("folder"))
     }
 
     // ------------------------------------------------------------------
