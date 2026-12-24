@@ -74,7 +74,14 @@ data class AuraUiSettings(
     val customBgRevision: Long = 0L,
     val customBgImageOpacity: Float = 1.0f,
     val customBgBlurRadiusDp: Float = 0f,
-    val smartIntroSkipEnabled: Boolean = false
+    val smartIntroSkipEnabled: Boolean = true,
+    val manualIntroActiveWhenGlobalOff: Boolean = true,
+    val driveHisabFileId: String? = null,
+    val driveHisabLastBackupAtMs: Long = 0L,
+    val driveHisabBackupVersion: Int = 0,
+    val driveNotebookFileId: String? = null,
+    val driveNotebookLastBackupAtMs: Long = 0L,
+    val driveNotebookBackupVersion: Int = 0
 )
 
 /**
@@ -121,7 +128,14 @@ class AuraPreferencesManager(context: Context) {
             customBgRevision = prefs.getLong(KEY_CUSTOM_BG_REVISION, 0L),
             customBgImageOpacity = prefs.getFloat(KEY_CUSTOM_BG_IMAGE_OPACITY, 1.0f).coerceIn(0.15f, 1.0f),
             customBgBlurRadiusDp = prefs.getFloat(KEY_CUSTOM_BG_BLUR_DP, 0f).coerceIn(0f, 24f),
-            smartIntroSkipEnabled = prefs.getBoolean(KEY_SMART_INTRO_SKIP, false)
+            smartIntroSkipEnabled = prefs.getBoolean(KEY_SMART_INTRO_SKIP, true),
+            manualIntroActiveWhenGlobalOff = prefs.getBoolean(KEY_MANUAL_INTRO_WHEN_OFF, true),
+            driveHisabFileId = prefs.getString(KEY_DRIVE_HISAB_FILE_ID, null)?.takeIf { it.isNotBlank() },
+            driveHisabLastBackupAtMs = prefs.getLong(KEY_DRIVE_HISAB_LAST_BACKUP_AT, 0L),
+            driveHisabBackupVersion = prefs.getInt(KEY_DRIVE_HISAB_BACKUP_VERSION, 0),
+            driveNotebookFileId = prefs.getString(KEY_DRIVE_NOTEBOOK_FILE_ID, null)?.takeIf { it.isNotBlank() },
+            driveNotebookLastBackupAtMs = prefs.getLong(KEY_DRIVE_NOTEBOOK_LAST_BACKUP_AT, 0L),
+            driveNotebookBackupVersion = prefs.getInt(KEY_DRIVE_NOTEBOOK_BACKUP_VERSION, 0)
         )
     }
 
@@ -254,6 +268,101 @@ class AuraPreferencesManager(context: Context) {
         _settings.update { it.copy(smartIntroSkipEnabled = enabled) }
     }
 
+    fun setManualIntroActiveWhenGlobalOff(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_MANUAL_INTRO_WHEN_OFF, enabled).apply()
+        _settings.update { it.copy(manualIntroActiveWhenGlobalOff = enabled) }
+    }
+
+    fun saveDriveBackupSlot(scope: String, fileId: String, timestampMs: Long, version: Int) {
+        val cleanScope = scope.trim().lowercase()
+        val safeVersion = version.coerceAtLeast(1)
+        when (cleanScope) {
+            "hisab" -> {
+                prefs.edit()
+                    .putString(KEY_DRIVE_HISAB_FILE_ID, fileId)
+                    .putLong(KEY_DRIVE_HISAB_LAST_BACKUP_AT, timestampMs)
+                    .putInt(KEY_DRIVE_HISAB_BACKUP_VERSION, safeVersion)
+                    .putLong(KEY_DRIVE_LAST_BACKUP_AT, timestampMs)
+                    .apply()
+                _settings.update {
+                    it.copy(
+                        driveHisabFileId = fileId,
+                        driveHisabLastBackupAtMs = timestampMs,
+                        driveHisabBackupVersion = safeVersion,
+                        driveLastBackupAtMs = timestampMs
+                    )
+                }
+            }
+            "notebook" -> {
+                prefs.edit()
+                    .putString(KEY_DRIVE_NOTEBOOK_FILE_ID, fileId)
+                    .putLong(KEY_DRIVE_NOTEBOOK_LAST_BACKUP_AT, timestampMs)
+                    .putInt(KEY_DRIVE_NOTEBOOK_BACKUP_VERSION, safeVersion)
+                    .putLong(KEY_DRIVE_LAST_BACKUP_AT, timestampMs)
+                    .apply()
+                _settings.update {
+                    it.copy(
+                        driveNotebookFileId = fileId,
+                        driveNotebookLastBackupAtMs = timestampMs,
+                        driveNotebookBackupVersion = safeVersion,
+                        driveLastBackupAtMs = timestampMs
+                    )
+                }
+            }
+        }
+    }
+
+    fun clearDriveBackupSlot(scope: String) {
+        when (scope.trim().lowercase()) {
+            "hisab" -> {
+                prefs.edit()
+                    .remove(KEY_DRIVE_HISAB_FILE_ID)
+                    .remove(KEY_DRIVE_HISAB_LAST_BACKUP_AT)
+                    .remove(KEY_DRIVE_HISAB_BACKUP_VERSION)
+                    .apply()
+                _settings.update {
+                    it.copy(
+                        driveHisabFileId = null,
+                        driveHisabLastBackupAtMs = 0L,
+                        driveHisabBackupVersion = 0
+                    )
+                }
+            }
+            "notebook" -> {
+                prefs.edit()
+                    .remove(KEY_DRIVE_NOTEBOOK_FILE_ID)
+                    .remove(KEY_DRIVE_NOTEBOOK_LAST_BACKUP_AT)
+                    .remove(KEY_DRIVE_NOTEBOOK_BACKUP_VERSION)
+                    .apply()
+                _settings.update {
+                    it.copy(
+                        driveNotebookFileId = null,
+                        driveNotebookLastBackupAtMs = 0L,
+                        driveNotebookBackupVersion = 0
+                    )
+                }
+            }
+        }
+    }
+
+    fun getDriveBackupSlotFileId(scope: String): String? = when (scope.trim().lowercase()) {
+        "hisab" -> _settings.value.driveHisabFileId
+        "notebook" -> _settings.value.driveNotebookFileId
+        else -> null
+    }
+
+    fun getDriveBackupSlotLastBackupAtMs(scope: String): Long = when (scope.trim().lowercase()) {
+        "hisab" -> _settings.value.driveHisabLastBackupAtMs
+        "notebook" -> _settings.value.driveNotebookLastBackupAtMs
+        else -> 0L
+    }
+
+    fun getDriveBackupSlotVersion(scope: String): Int = when (scope.trim().lowercase()) {
+        "hisab" -> _settings.value.driveHisabBackupVersion
+        "notebook" -> _settings.value.driveNotebookBackupVersion
+        else -> 0
+    }
+
     fun setCustomBgImagePath(path: String?) {
         val nextRev = _settings.value.customBgRevision + 1L
         val clean = path?.takeIf { it.isNotBlank() }
@@ -355,6 +464,7 @@ class AuraPreferencesManager(context: Context) {
             put("customBgImageOpacity", s.customBgImageOpacity.toDouble())
             put("customBgBlurRadiusDp", s.customBgBlurRadiusDp.toDouble())
             put("smartIntroSkipEnabled", s.smartIntroSkipEnabled)
+            put("manualIntroActiveWhenGlobalOff", s.manualIntroActiveWhenGlobalOff)
         }
     }
 
@@ -388,7 +498,8 @@ class AuraPreferencesManager(context: Context) {
         }
         if (obj.has("customBgImageOpacity")) setCustomBgImageOpacity(obj.optDouble("customBgImageOpacity", 1.0).toFloat())
         if (obj.has("customBgBlurRadiusDp")) setCustomBgBlurRadiusDp(obj.optDouble("customBgBlurRadiusDp", 0.0).toFloat())
-        if (obj.has("smartIntroSkipEnabled")) setSmartIntroSkipEnabled(obj.optBoolean("smartIntroSkipEnabled", false))
+        if (obj.has("smartIntroSkipEnabled")) setSmartIntroSkipEnabled(obj.optBoolean("smartIntroSkipEnabled", true))
+        if (obj.has("manualIntroActiveWhenGlobalOff")) setManualIntroActiveWhenGlobalOff(obj.optBoolean("manualIntroActiveWhenGlobalOff", true))
     }
 
     fun saveBubblePosition(xFraction: Float, yFraction: Float) {
@@ -484,6 +595,13 @@ class AuraPreferencesManager(context: Context) {
         private const val KEY_CUSTOM_BG_IMAGE_OPACITY = "custom_bg_image_opacity"
         private const val KEY_CUSTOM_BG_BLUR_DP = "custom_bg_blur_radius_dp"
         private const val KEY_SMART_INTRO_SKIP = "smart_intro_skip_enabled"
+        private const val KEY_MANUAL_INTRO_WHEN_OFF = "manual_intro_active_when_global_off"
+        private const val KEY_DRIVE_HISAB_FILE_ID = "drive_hisab_permanent_file_id"
+        private const val KEY_DRIVE_HISAB_LAST_BACKUP_AT = "drive_hisab_last_backup_at_ms"
+        private const val KEY_DRIVE_HISAB_BACKUP_VERSION = "drive_hisab_backup_version"
+        private const val KEY_DRIVE_NOTEBOOK_FILE_ID = "drive_notebook_permanent_file_id"
+        private const val KEY_DRIVE_NOTEBOOK_LAST_BACKUP_AT = "drive_notebook_last_backup_at_ms"
+        private const val KEY_DRIVE_NOTEBOOK_BACKUP_VERSION = "drive_notebook_backup_version"
 
         private const val KEY_DRAFT_PRESENT = "note_draft_present"
         private const val KEY_DRAFT_NOTE_ID = "note_draft_note_id"

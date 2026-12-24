@@ -147,18 +147,31 @@ fun GoogleDriveScreen(
         val categories = DriveUploadVerifier.allowedDriveBackupCategories(backupScope)
         if (categories.isEmpty()) return
         val label = if (backupScope == "notebook") "Notebook" else "My Hisab"
-        val fileName = if (backupScope == "notebook") {
-            "Aura_Notebook_Backup.aura"
-        } else {
-            "Aura_My_Hisab_Backup.aura"
-        }
+        val fileName = DriveUploadVerifier.permanentFileNameForScope(backupScope) ?: return
+        val existingFileId = preferences.getDriveBackupSlotFileId(backupScope)
+            ?: driveState.backups.firstOrNull {
+                DriveUploadVerifier.isDuplicateFileMatch(
+                    expectedScope = backupScope,
+                    expectedName = fileName,
+                    fileScope = it.backupScope,
+                    fileName = it.name
+                )
+            }?.id
+        val previousVersion = maxOf(
+            preferences.getDriveBackupSlotVersion(backupScope),
+            driveState.backups.firstOrNull {
+                DriveUploadVerifier.isDuplicateFileMatch(backupScope, fileName, it.backupScope, it.name)
+            }?.backupVersion ?: 0
+        )
+        val nextVersion = DriveUploadVerifier.nextBackupVersion(previousVersion)
+
         scope.launch {
             localStatusBanner = null
             lastFailedScope = null
             try {
                 val archiveResult = backupManager.createBackupArchiveFile(
                     selectedCategories = categories,
-                    customFileName = fileName,
+                    customFileName = "$fileName.aura",
                     recordInHistory = true
                 )
                 val bytes = withContext(Dispatchers.IO) { archiveResult.file.readBytes() }
@@ -167,20 +180,27 @@ fun GoogleDriveScreen(
                     localStatusBanner = "Local $label archive was empty (0 bytes). Upload aborted." to false
                     return@launch
                 }
-                val originalCreatedAt = archiveResult.manifest.createdAtMs.takeIf { it > 0L }
-                    ?: System.currentTimeMillis()
+                val nowMs = System.currentTimeMillis()
+                val originalCreatedAt = archiveResult.manifest.createdAtMs.takeIf { it > 0L } ?: nowMs
                 driveClient.uploadBackupBytes(
                     fileName = fileName,
                     content = bytes,
                     mimeType = AuraArchiveCodec.MIME_TYPE_AURA,
-                    overwriteFileId = null,
+                    overwriteFileId = existingFileId,
                     backupScope = backupScope,
-                    originalCreatedAtMs = originalCreatedAt
+                    originalCreatedAtMs = originalCreatedAt,
+                    backupVersion = nextVersion,
+                    dataUpdatedAtMs = nowMs
                 ).onSuccess { verified ->
-                    preferences.setDriveLastBackupAtMs(System.currentTimeMillis())
+                    preferences.saveDriveBackupSlot(
+                        scope = backupScope,
+                        fileId = verified.id,
+                        timestampMs = nowMs,
+                        version = nextVersion
+                    )
                     AuraHaptics.performSettingChanged(view, context, uiSettings.hapticFeedbackEnabled)
                     lastFailedScope = null
-                    localStatusBanner = "$label backed up & verified: ${formatByteSize(verified.sizeBytes)}" to true
+                    localStatusBanner = "$label backed up & verified (v$nextVersion) • ${formatByteSize(verified.sizeBytes)}" to true
                 }.onFailure { err ->
                     lastFailedScope = backupScope
                     localStatusBanner = "$label upload failed: ${err.message ?: "network error"}" to false
@@ -464,14 +484,16 @@ fun GoogleDriveScreen(
                 }
             }
 
-            // 3. Separate Backup Actions: Notebook & My Hisab
+            // 3. Separate Permanent Single-File Backup Cards: Notebook & My Hisab
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                val nbTime = uiSettings.driveNotebookLastBackupAtMs
+                val hisabTime = uiSettings.driveHisabLastBackupAtMs
                 ScopedDriveBackupCard(
                     title = "Notebook",
-                    subtitle = "Notes, titles & dates",
+                    subtitle = if (nbTime > 0L) "v${uiSettings.driveNotebookBackupVersion} • ${SimpleDateFormat("dd MMM, hh:mm a", Locale.US).format(Date(nbTime))}" else "Permanent single file",
                     icon = Icons.AutoMirrored.Filled.Notes,
                     accent = CyanNeon,
                     enabled = driveState.isConnected && !driveState.isBusy,
@@ -480,7 +502,7 @@ fun GoogleDriveScreen(
                 )
                 ScopedDriveBackupCard(
                     title = "My Hisab",
-                    subtitle = "Parties, ledger & balances",
+                    subtitle = if (hisabTime > 0L) "v${uiSettings.driveHisabBackupVersion} • ${SimpleDateFormat("dd MMM, hh:mm a", Locale.US).format(Date(hisabTime))}" else "Permanent single file",
                     icon = Icons.Default.AccountBalanceWallet,
                     accent = EmeraldNeon,
                     enabled = driveState.isConnected && !driveState.isBusy,
@@ -574,8 +596,14 @@ fun GoogleDriveScreen(
                                                 fontWeight = FontWeight.Bold
                                             )
                                         }
+                                        val updatedMs = if (file.dataUpdatedAtMs > 0L) file.dataUpdatedAtMs else file.originalCreatedAtMs
+                                        val updatedLabel = if (updatedMs > 0L) {
+                                            DriveUploadVerifier.formatBackupDateTime(updatedMs)
+                                        } else {
+                                            preservedDate
+                                        }
                                         Text(
-                                            text = "Original Date: $preservedDate",
+                                            text = "Last Updated: $updatedLabel • v${file.backupVersion}",
                                             color = palette.textSecondary,
                                             fontSize = 10.sp
                                         )
@@ -731,7 +759,19 @@ fun GoogleDriveScreen(
                         deleteCandidate = null
                         scope.launch {
                             driveClient.deleteBackupFile(file.id)
-                                .onSuccess { localStatusBanner = "Deleted ${file.name} from Google Drive" to true }
+                                .onSuccess {
+                                    val scopeToClear = when {
+                                        file.backupScope.equals("notebook", ignoreCase = true) ||
+                                            file.name.equals(DriveUploadVerifier.PERMANENT_NOTEBOOK_BACKUP_NAME, ignoreCase = true) -> "notebook"
+                                        file.backupScope.equals("hisab", ignoreCase = true) ||
+                                            file.name.equals(DriveUploadVerifier.PERMANENT_HISAB_BACKUP_NAME, ignoreCase = true) -> "hisab"
+                                        else -> null
+                                    }
+                                    if (scopeToClear != null) {
+                                        preferences.clearDriveBackupSlot(scopeToClear)
+                                    }
+                                    localStatusBanner = "Deleted ${file.name} from Google Drive" to true
+                                }
                                 .onFailure { err -> localStatusBanner = "Delete failed: ${err.message}" to false }
                         }
                     },

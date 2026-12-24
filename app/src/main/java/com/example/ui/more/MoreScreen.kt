@@ -937,51 +937,89 @@ private fun PerformanceAndHapticsDetailScreen(
             border = BorderStroke(1.dp, detailPalette.primaryAccent.copy(alpha = 0.45f)),
             modifier = Modifier.fillMaxWidth()
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-                    Text(
-                        text = "PLAYBACK SETTINGS",
-                        color = detailPalette.primaryAccent,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = "Smart Intro Skip",
-                        color = detailPalette.textPrimary,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = "Automatically starts songs ~3 seconds before actual vocals begin using offline lyrics & audio analysis. Default: OFF.",
-                        color = detailPalette.textSecondary,
-                        fontSize = 11.sp,
-                        lineHeight = 16.sp
+            Column(modifier = Modifier.fillMaxWidth().padding(14.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                        Text(
+                            text = "PLAYBACK SETTINGS",
+                            color = detailPalette.primaryAccent,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = "Smart Skip Intro",
+                            color = detailPalette.textPrimary,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "Automatically skips silent/spoken intros (~3s before singing) using offline analysis. Default: ON. Manual timestamps always take priority and are never deleted.",
+                            color = detailPalette.textSecondary,
+                            fontSize = 11.sp,
+                            lineHeight = 16.sp
+                        )
+                    }
+                    Switch(
+                        checked = uiSettings.smartIntroSkipEnabled,
+                        onCheckedChange = { enabled ->
+                            preferences.setSmartIntroSkipEnabled(enabled)
+                            AuraHaptics.performSettingChanged(view, context, uiSettings.hapticFeedbackEnabled)
+                            Toast.makeText(
+                                context,
+                                if (enabled) "Smart Skip Intro enabled" else "Auto Skip Intro paused (manual points preserved)",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        },
+                        colors = SwitchDefaults.colors(
+                            checkedTrackColor = detailPalette.primaryAccent,
+                            checkedThumbColor = detailPalette.onAccent
+                        ),
+                        modifier = Modifier.testTag("settings_smart_intro_skip_switch")
                     )
                 }
-                Switch(
-                    checked = uiSettings.smartIntroSkipEnabled,
-                    onCheckedChange = { enabled ->
-                        preferences.setSmartIntroSkipEnabled(enabled)
-                        AuraHaptics.performSettingChanged(view, context, uiSettings.hapticFeedbackEnabled)
-                        Toast.makeText(
-                            context,
-                            if (enabled) "Smart Intro Skip enabled" else "Smart Intro Skip disabled",
-                            Toast.LENGTH_SHORT
-                        ).show()
-                    },
-                    colors = SwitchDefaults.colors(
-                        checkedTrackColor = detailPalette.primaryAccent,
-                        checkedThumbColor = detailPalette.onAccent
-                    ),
-                    modifier = Modifier.testTag("settings_smart_intro_skip_switch")
+
+                HorizontalDivider(
+                    color = detailPalette.borderSubtle,
+                    modifier = Modifier.padding(vertical = 10.dp)
                 )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                        Text(
+                            text = "Keep Manual Timestamps Active When Auto Is OFF",
+                            color = detailPalette.textPrimary,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = "Your custom per-song intro times stay active even if Automatic Skip Intro is turned OFF.",
+                            color = detailPalette.textTertiary,
+                            fontSize = 10.sp,
+                            lineHeight = 14.sp
+                        )
+                    }
+                    Switch(
+                        checked = uiSettings.manualIntroActiveWhenGlobalOff,
+                        onCheckedChange = { enabled ->
+                            preferences.setManualIntroActiveWhenGlobalOff(enabled)
+                            AuraHaptics.performSettingChanged(view, context, uiSettings.hapticFeedbackEnabled)
+                        },
+                        colors = SwitchDefaults.colors(
+                            checkedTrackColor = detailPalette.primaryAccent,
+                            checkedThumbColor = detailPalette.onAccent
+                        ),
+                        modifier = Modifier.testTag("settings_manual_intro_when_off_switch")
+                    )
+                }
             }
         }
 

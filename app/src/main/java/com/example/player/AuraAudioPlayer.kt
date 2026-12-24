@@ -110,6 +110,7 @@ class AuraAudioPlayer(private val context: Context) {
 
     var onPersistLastTrack: ((String?, Float) -> Unit)? = null
     var isSmartIntroSkipEnabled: (() -> Boolean)? = null
+    var isManualIntroActiveWhenGlobalOff: (() -> Boolean)? = null
     var getIntroConfidence: ((MediaItem) -> Float)? = null
     var getIntroFingerprintFresh: ((MediaItem) -> Boolean)? = null
     var onAnalyzeIntroRequested: ((MediaItem) -> Unit)? = null
@@ -316,30 +317,31 @@ class AuraAudioPlayer(private val context: Context) {
         playCountRecordedForSession = false
         lastTickAtMs = 0L
 
-        val smartIntroOn = isSmartIntroSkipEnabled?.invoke() == true
-        val effectiveStartSec = if (startPosSec <= 0.05f && smartIntroOn && track.type == "audio") {
+        val smartIntroOn = isSmartIntroSkipEnabled?.invoke() ?: true
+        val manualWhenGlobalOff = isManualIntroActiveWhenGlobalOff?.invoke() ?: true
+        val effectiveStartSec = if (startPosSec <= 0.05f && track.type == "audio") {
             val durMs = track.duration.coerceAtLeast(0L) * 1000L
             val isFresh = getIntroFingerprintFresh?.invoke(track) ?: (track.introDetectedStartMs >= 0L)
             val confidence = getIntroConfidence?.invoke(track) ?: if (track.introDetectedStartMs >= 0L) 0.8f else 0f
-            val smartMs = if (isFresh || track.introManualStartMs >= 0L) {
-                SmartIntroSkipEngine.computeEffectivePlaybackStartMs(
-                    detectedVocalStartMs = track.introDetectedStartMs,
-                    manualStartMs = track.introManualStartMs,
-                    disabledForSong = track.introSkipDisabled,
-                    durationMs = durMs,
-                    confidence = confidence
-                )
-            } else {
-                0L
-            }
-            if ((!isFresh || track.introDetectedStartMs < 0L) &&
+            val resolvedMs = SmartIntroSkipEngine.resolvePlaybackStartMs(
+                detectedVocalStartMs = track.introDetectedStartMs,
+                manualStartMs = track.introManualStartMs,
+                disabledForSong = track.introSkipDisabled,
+                durationMs = durMs,
+                globalAutoEnabled = smartIntroOn,
+                manualActiveWhenGlobalOff = manualWhenGlobalOff,
+                confidence = confidence,
+                isFresh = isFresh
+            )
+            if (smartIntroOn &&
+                (!isFresh || track.introDetectedStartMs < 0L) &&
                 track.introManualStartMs < 0L &&
                 !track.introSkipDisabled
             ) {
                 // Analyze asynchronously on background thread so playback starts with zero delay
                 onAnalyzeIntroRequested?.invoke(track)
             }
-            smartMs / 1000f
+            resolvedMs / 1000f
         } else {
             startPosSec.coerceAtLeast(0f)
         }
@@ -640,6 +642,7 @@ class AuraAudioPlayer(private val context: Context) {
             )
         }
         if (isPlayerPrepared) {
+            pendingSeekMs = -1L
             try {
                 val mp = mediaPlayer
                 if (mp != null) {

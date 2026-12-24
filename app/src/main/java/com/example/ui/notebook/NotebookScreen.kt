@@ -78,11 +78,14 @@ import com.example.data.preferences.AuraPreferencesManager
 import com.example.data.preferences.AuraUiSettings
 import com.example.data.preferences.NoteDraft
 import com.example.data.repository.AuraRepository
+import com.example.drive.AuraBackupManager
+import com.example.drive.GoogleDriveClient
 import com.example.hisab.HisabShareHelper
 import com.example.ui.components.AuraAccentStrip
 import com.example.ui.components.AuraEmptyStateCard
 import com.example.ui.components.AuraPremiumCard
 import com.example.ui.components.AuraStatBadge
+import com.example.ui.components.CompactDriveBackupStrip
 import com.example.ui.components.auraAccentForIndex
 import com.example.ui.components.registerCursorTraceTarget
 import com.example.ui.theme.AmberNeon
@@ -122,7 +125,10 @@ fun NotebookScreen(
     uiSettings: AuraUiSettings,
     onCreateNewNote: () -> Unit,
     onOpenNote: (NoteItem) -> Unit,
-    onRestoreDraft: () -> Unit
+    onRestoreDraft: () -> Unit,
+    googleDriveClient: GoogleDriveClient? = null,
+    backupManager: AuraBackupManager? = null,
+    onOpenDriveSettings: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -221,6 +227,19 @@ fun NotebookScreen(
                         Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = "Sort notes", tint = CyanNeon)
                     }
                 }
+            }
+
+            // Direct Google Drive Smart Backup Strip (Single permanent file: Aura_Player_Notebook_Backup)
+            if (googleDriveClient != null && backupManager != null) {
+                CompactDriveBackupStrip(
+                    backupScope = "notebook",
+                    driveClient = googleDriveClient,
+                    backupManager = backupManager,
+                    preferences = preferences,
+                    uiSettings = uiSettings,
+                    onOpenDriveSettings = onOpenDriveSettings,
+                    modifier = Modifier.padding(bottom = 10.dp)
+                )
             }
 
             // Automatic Draft Recovery Banner (if an unsaved draft exists)

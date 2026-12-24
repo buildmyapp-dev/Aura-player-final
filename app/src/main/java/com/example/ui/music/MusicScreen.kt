@@ -104,6 +104,7 @@ import com.example.data.model.MediaItem
 import com.example.data.model.PlaylistEntity
 import com.example.data.repository.AuraRepository
 import com.example.player.AuraAudioPlayer
+import com.example.player.SmartIntroSkipEngine
 import com.example.ui.components.AddToPlaylistDialog
 import com.example.ui.components.AuraAccentStrip
 import com.example.ui.components.AuraEmptyStateCard
@@ -218,7 +219,8 @@ fun MusicScreen(
     permissionState: MediaPermissionState,
     activeSubTab: String = "songs",
     musicSortOrder: String = "name",
-    smartIntroSkipEnabled: Boolean = false,
+    smartIntroSkipEnabled: Boolean = true,
+    manualIntroActiveWhenGlobalOff: Boolean = true,
     onSortOrderChange: (String) -> Unit = {},
     onSubTabChange: (String) -> Unit = {},
     onRequestAudioPermission: () -> Unit,
@@ -1226,7 +1228,26 @@ fun MusicScreen(
                                                     }
                                                 )
                                                 DropdownMenuItem(
-                                                    text = { Text("Intro Skip Settings", color = palette.textPrimary) },
+                                                    text = {
+                                                        Column {
+                                                            Text("Intro Skip Settings", color = palette.textPrimary)
+                                                            Text(
+                                                                text = SmartIntroSkipEngine.skipMenuDetailText(
+                                                                    track = track,
+                                                                    globalAutoEnabled = smartIntroSkipEnabled,
+                                                                    manualActiveWhenGlobalOff = manualIntroActiveWhenGlobalOff
+                                                                ),
+                                                                color = when {
+                                                                    track.introSkipDisabled -> palette.textTertiary
+                                                                    track.introManualStartMs >= 0L -> CyanBright
+                                                                    smartIntroSkipEnabled && track.introDetectedStartMs >= SmartIntroSkipEngine.MIN_INTRO_TRIGGER_MS -> EmeraldNeon
+                                                                    else -> palette.textTertiary
+                                                                },
+                                                                fontSize = 10.sp,
+                                                                fontWeight = FontWeight.SemiBold
+                                                            )
+                                                        }
+                                                    },
                                                     leadingIcon = {
                                                         Icon(Icons.Default.FastForward, contentDescription = null, tint = palette.primaryAccent)
                                                     },
@@ -1817,6 +1838,7 @@ fun MusicScreen(
                 repository = repository,
                 player = player,
                 globalEnabled = smartIntroSkipEnabled,
+                manualActiveWhenGlobalOff = manualIntroActiveWhenGlobalOff,
                 onFeedback = { msg -> showToast(msg) },
                 onDismiss = { introSkipTargetTrack = null }
             )

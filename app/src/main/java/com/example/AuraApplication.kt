@@ -48,6 +48,9 @@ class AuraApplication : Application() {
             player.isSmartIntroSkipEnabled = {
                 preferences.settings.value.smartIntroSkipEnabled
             }
+            player.isManualIntroActiveWhenGlobalOff = {
+                preferences.settings.value.manualIntroActiveWhenGlobalOff
+            }
             player.getIntroConfidence = { track ->
                 val expectedFp = SmartIntroSkipEngine.fileFingerprint(track.size, track.duration)
                 val cached = introCacheStore.get(track.id)
@@ -83,7 +86,7 @@ class AuraApplication : Application() {
     fun enqueueTrackIntroAnalysis(track: MediaItem, force: Boolean = false) {
         if (track.type != "audio") return
         val expectedFp = SmartIntroSkipEngine.fileFingerprint(track.size, track.duration)
-        if (!force && !SmartIntroSkipEngine.needsReanalysis(track, introCacheStore.get(track.id)?.fingerprint)) {
+        if (!force && (track.introManualStartMs >= 0L || !SmartIntroSkipEngine.needsReanalysis(track, introCacheStore.get(track.id)?.fingerprint))) {
             return
         }
         if (!analyzingTrackIds.add(track.id)) return
@@ -94,7 +97,8 @@ class AuraApplication : Application() {
                     val safeStartMs = if (result.isConfidentSkip) result.detectedVocalStartMs else 0L
                     introCacheStore.put(track.id, expectedFp, result.copy(detectedVocalStartMs = safeStartMs))
                     repository.updateDetectedIntroStart(track.id, safeStartMs)
-                    audioPlayer.updateTrackMetadata(track.copy(introDetectedStartMs = safeStartMs))
+                    val latestTrack = repository.audioTracks.value.firstOrNull { it.id == track.id } ?: track
+                    audioPlayer.updateTrackMetadata(latestTrack.copy(introDetectedStartMs = safeStartMs))
                 }
             } finally {
                 analyzingTrackIds.remove(track.id)
@@ -154,7 +158,7 @@ class AuraApplication : Application() {
                     if (!enabled) return@collect
                     for (track in tracks) {
                         if (!preferences.settings.value.smartIntroSkipEnabled) break
-                        if (track.introSkipDisabled) continue
+                        if (track.introSkipDisabled || track.introManualStartMs >= 0L) continue
                         val cachedFp = introCacheStore.get(track.id)?.fingerprint
                         if (SmartIntroSkipEngine.needsReanalysis(track, cachedFp)) {
                             enqueueTrackIntroAnalysis(track, force = false)

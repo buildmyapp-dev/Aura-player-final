@@ -125,15 +125,101 @@ object SmartIntroSkipEngine {
     ): Boolean {
         if (track.type != "audio") return false
         if (track.introSkipDisabled) return false
+        if (track.introManualStartMs >= 0L) return false
         val expected = fileFingerprint(track.size, track.duration)
         if (track.introDetectedStartMs < 0L) return true
         return cachedFingerprint != null && cachedFingerprint != expected
     }
 
     /**
+     * Authoritative Skip Intro priority resolver:
+     *  1. Disabled for this song -> 0ms (always play full song).
+     *  2. Permanent manual timestamp (`manualStartMs >= 0`) -> manualStartMs (when global auto is ON
+     *     OR when [manualActiveWhenGlobalOff] is enabled). Never overwritten by automatic detection.
+     *  3. Automatic detected timestamp -> max(0, detected - leadInMs) ONLY when global auto is ON,
+     *     cached fingerprint is fresh, and confidence >= [MIN_CONFIDENCE_TO_SKIP].
+     *  4. Safe fallback -> 0ms.
+     */
+    fun resolvePlaybackStartMs(
+        detectedVocalStartMs: Long,
+        manualStartMs: Long,
+        disabledForSong: Boolean,
+        durationMs: Long,
+        globalAutoEnabled: Boolean,
+        manualActiveWhenGlobalOff: Boolean = true,
+        confidence: Float = 1.0f,
+        isFresh: Boolean = true,
+        leadInMs: Long = DEFAULT_LEAD_IN_MS
+    ): Long {
+        if (disabledForSong) return 0L
+        val safeMax = if (durationMs > 0L) {
+            (durationMs - 10_000L).coerceAtLeast(0L)
+        } else {
+            MAX_ANALYSIS_WINDOW_MS
+        }
+
+        if (manualStartMs >= 0L) {
+            return if (globalAutoEnabled || manualActiveWhenGlobalOff) {
+                manualStartMs.coerceIn(0L, safeMax)
+            } else {
+                0L
+            }
+        }
+
+        if (!globalAutoEnabled || !isFresh) return 0L
+        return computeEffectivePlaybackStartMs(
+            detectedVocalStartMs = detectedVocalStartMs,
+            manualStartMs = -1L,
+            disabledForSong = false,
+            durationMs = durationMs,
+            leadInMs = leadInMs,
+            confidence = confidence
+        )
+    }
+
+    /**
+     * Concise per-song skip mode badge label shown in menus and player badges.
+     */
+    fun skipModeLabel(
+        track: MediaItem,
+        globalAutoEnabled: Boolean,
+        manualActiveWhenGlobalOff: Boolean = true
+    ): String = when {
+        track.introSkipDisabled -> "Off"
+        track.introManualStartMs >= 0L -> if (globalAutoEnabled || manualActiveWhenGlobalOff) "Manual" else "Manual (Paused)"
+        globalAutoEnabled && track.introDetectedStartMs >= MIN_INTRO_TRIGGER_MS -> "Automatic"
+        else -> "Not configured"
+    }
+
+    /**
+     * Human-readable detail line for the song dropdown menu ("Manual • 00:32", "Automatic • 00:15", etc.).
+     */
+    fun skipMenuDetailText(
+        track: MediaItem,
+        globalAutoEnabled: Boolean,
+        manualActiveWhenGlobalOff: Boolean = true
+    ): String = when {
+        track.introSkipDisabled -> "Disabled (00:00)"
+        track.introManualStartMs >= 0L -> {
+            val state = if (globalAutoEnabled || manualActiveWhenGlobalOff) "Manual" else "Manual • Paused"
+            "$state • ${formatMsShort(track.introManualStartMs)}"
+        }
+        globalAutoEnabled && track.introDetectedStartMs >= MIN_INTRO_TRIGGER_MS -> {
+            val start = computeEffectivePlaybackStartMs(
+                detectedVocalStartMs = track.introDetectedStartMs,
+                manualStartMs = -1L,
+                disabledForSong = false,
+                durationMs = track.duration.coerceAtLeast(0L) * 1000L
+            )
+            "Automatic • ${formatMsShort(start)}"
+        }
+        else -> "Not configured"
+    }
+
+    /**
      * Pure deterministic calculation of the effective playback start position in milliseconds.
      * - Never returns a negative value.
-     * - Respects per-song disable toggle and optional legacy manual override.
+     * - Respects per-song disable toggle and optional manual override.
      * - Subtracts [leadInMs] (3000ms by default) from the automatically detected vocal start.
      * - Falls back safely to 0ms when confidence is below [MIN_CONFIDENCE_TO_SKIP].
      */

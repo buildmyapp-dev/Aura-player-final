@@ -718,6 +718,7 @@ fun AuraMainApp(
                                     activeSubTab = musicSubTab,
                                     musicSortOrder = uiSettings.musicSortOrder,
                                     smartIntroSkipEnabled = uiSettings.smartIntroSkipEnabled,
+                                    manualIntroActiveWhenGlobalOff = uiSettings.manualIntroActiveWhenGlobalOff,
                                     onSortOrderChange = { preferences.setMusicSortOrder(it) },
                                     onSubTabChange = { newSub ->
                                         musicSubTab = newSub
@@ -793,7 +794,13 @@ fun AuraMainApp(
                                     onOpenHisabCustomer = { customerId ->
                                         activeHisabCustomerId = customerId
                                     },
-                                    onRequestNotificationPermission = requestNotificationPermission
+                                    onRequestNotificationPermission = requestNotificationPermission,
+                                    googleDriveClient = googleDriveClient,
+                                    backupManager = backupManager,
+                                    onOpenDriveSettings = {
+                                        currentTab = "more"
+                                        activeMoreDetailSection = MoreDetailSection.GOOGLE_DRIVE
+                                    }
                                 )
                             }
                             "vault" -> {
@@ -973,6 +980,7 @@ fun AuraMainApp(
                         player = player,
                         repository = repository,
                         smartIntroSkipEnabled = uiSettings.smartIntroSkipEnabled,
+                        manualIntroActiveWhenGlobalOff = uiSettings.manualIntroActiveWhenGlobalOff,
                         onClose = { player.setFullPlayerOpen(false) },
                         onSwitchToVideo = { video, queue, resumeSec ->
                             playingVideoQueue = queue

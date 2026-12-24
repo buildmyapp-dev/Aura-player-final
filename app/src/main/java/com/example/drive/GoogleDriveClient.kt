@@ -37,12 +37,42 @@ import java.util.concurrent.atomic.AtomicBoolean
  * and Drive backup scope stays strictly restricted to Notebook and My Hisab.
  */
 object DriveUploadVerifier {
+    const val PERMANENT_HISAB_BACKUP_NAME = "Aura_Player_My_Hisab_Backup"
+    const val PERMANENT_NOTEBOOK_BACKUP_NAME = "Aura_Player_Notebook_Backup"
+
+    fun permanentFileNameForScope(scope: String): String? = when (scope.trim().lowercase()) {
+        "hisab" -> PERMANENT_HISAB_BACKUP_NAME
+        "notebook" -> PERMANENT_NOTEBOOK_BACKUP_NAME
+        else -> null
+    }
+
+    fun nextBackupVersion(previousVersion: Int): Int = previousVersion.coerceAtLeast(0) + 1
+
     fun utf8ByteLength(text: String): Long = text.toByteArray(Charsets.UTF_8).size.toLong()
 
     fun isVerifiedRemoteSize(expectedBytes: Long, reportedRemoteSize: Long?): Boolean {
         if (expectedBytes <= 0L) return false
         val remote = reportedRemoteSize ?: return false
         return remote > 0L && remote == expectedBytes
+    }
+
+    fun isDuplicateFileMatch(
+        expectedScope: String,
+        expectedName: String,
+        fileScope: String,
+        fileName: String
+    ): Boolean {
+        val cleanExpectedScope = expectedScope.trim().lowercase()
+        val cleanFileScope = fileScope.trim().lowercase()
+        if (cleanExpectedScope.isNotEmpty() && cleanFileScope == cleanExpectedScope) return true
+        if (expectedName.isNotBlank() && fileName.equals(expectedName, ignoreCase = true)) return true
+        return false
+    }
+
+    fun formatBackupDateTime(timestampMs: Long): String {
+        if (timestampMs <= 0L) return "Never backed up"
+        return java.text.SimpleDateFormat("dd MMMM yyyy, hh:mm a", java.util.Locale.US)
+            .format(java.util.Date(timestampMs))
     }
 
     fun allowedDriveBackupCategories(scope: String): Set<BackupCategory> = when (scope.trim().lowercase()) {
@@ -63,7 +93,9 @@ data class DriveBackupFile(
     val sizeBytes: Long,
     val isAppDataFolder: Boolean,
     val backupScope: String = "",
-    val originalCreatedAtMs: Long = 0L
+    val originalCreatedAtMs: Long = 0L,
+    val backupVersion: Int = 1,
+    val dataUpdatedAtMs: Long = 0L
 )
 
 data class DriveConnectionState(
@@ -355,12 +387,14 @@ class GoogleDriveClient(
                     result.add(
                         DriveBackupFile(
                             id = f.optString("id"),
-                            name = f.optString("name", "aura_backup.aura"),
+                            name = f.optString("name", "Aura_Player_Backup"),
                             modifiedTime = f.optString("modifiedTime", ""),
                             sizeBytes = f.optString("size", "0").toLongOrNull() ?: 0L,
                             isAppDataFolder = true,
                             backupScope = appProps?.optString("auraBackupScope", "").orEmpty(),
-                            originalCreatedAtMs = appProps?.optString("originalCreatedAtMs", "0")?.toLongOrNull() ?: 0L
+                            originalCreatedAtMs = appProps?.optString("originalCreatedAtMs", "0")?.toLongOrNull() ?: 0L,
+                            backupVersion = appProps?.optString("backupVersion", "1")?.toIntOrNull() ?: 1,
+                            dataUpdatedAtMs = appProps?.optString("dataUpdatedAtMs", "0")?.toLongOrNull() ?: 0L
                         )
                     )
                 }
@@ -466,6 +500,8 @@ class GoogleDriveClient(
         overwriteFileId: String? = null,
         backupScope: String? = null,
         originalCreatedAtMs: Long = System.currentTimeMillis(),
+        backupVersion: Int = 1,
+        dataUpdatedAtMs: Long = originalCreatedAtMs,
         onProgress: (Float) -> Unit = {}
     ): Result<DriveBackupFile> = withContext(Dispatchers.IO) {
         if (content.isEmpty()) {
@@ -483,14 +519,19 @@ class GoogleDriveClient(
         val expectedBytes = content.size.toLong()
         val safeMime = mimeType.ifBlank { "application/octet-stream" }
         val cleanScope = backupScope?.trim()?.lowercase().orEmpty()
+        val canonicalName = DriveUploadVerifier.permanentFileNameForScope(cleanScope) ?: fileName
+        val safeVersion = backupVersion.coerceAtLeast(1)
 
-        // Resolve existing slot ID for logical scope ("notebook" or "hisab") to prevent duplicate files
-        val existingScopeFileId = if (overwriteFileId == null && cleanScope.isNotEmpty()) {
-            findExistingBackupFileIdForScope(token, cleanScope)
+        // Resolve existing permanent Drive file ID (saved slot ID first, then scope/name lookup)
+        // so repeated uploads ALWAYS update the same Drive file instead of creating duplicates.
+        val resolvedExistingId = if (!overwriteFileId.isNullOrBlank()) {
+            overwriteFileId
+        } else if (cleanScope.isNotEmpty()) {
+            findExistingBackupFileIdForScope(token, cleanScope, canonicalName)
         } else {
-            null
+            findExistingBackupFileIdByName(token, canonicalName)
         }
-        val targetFileId = overwriteFileId ?: existingScopeFileId
+        var targetFileId: String? = resolvedExistingId
 
         _state.update {
             it.copy(
@@ -519,16 +560,19 @@ class GoogleDriveClient(
                     delay(backoffMs)
                 }
 
-                // Step 1: Initiate resumable upload session
+                // Step 1: Initiate resumable upload session (PATCH existing ID or POST once if missing)
                 val metadata = JSONObject().apply {
-                    put("name", fileName)
+                    put("name", canonicalName)
                     if (targetFileId == null) {
                         put("parents", JSONArray(listOf("appDataFolder")))
                     }
                     val appProps = JSONObject().apply {
                         if (cleanScope.isNotEmpty()) put("auraBackupScope", cleanScope)
                         put("originalCreatedAtMs", originalCreatedAtMs.toString())
+                        put("dataUpdatedAtMs", dataUpdatedAtMs.toString())
+                        put("backupVersion", safeVersion.toString())
                         put("expectedSizeBytes", expectedBytes.toString())
+                        put("lastBackupDisplay", DriveUploadVerifier.formatBackupDateTime(dataUpdatedAtMs))
                     }
                     put("appProperties", appProps)
                 }.toString()
@@ -556,6 +600,16 @@ class GoogleDriveClient(
                         if (resp.code == 401) {
                             throw IllegalStateException("Google Drive session expired. Please reconnect your account.")
                         }
+                        if (resp.code == 404 && targetFileId != null) {
+                            // Previously saved file was removed externally; clear stale target and retry once
+                            targetFileId = if (cleanScope.isNotEmpty()) {
+                                findExistingBackupFileIdForScope(token, cleanScope, canonicalName)
+                                    ?.takeUnless { it == targetFileId }
+                            } else {
+                                null
+                            }
+                            throw IOException("Existing Drive backup file not found; creating permanent replacement.")
+                        }
                         throw IOException("Failed to start resumable upload: $detail")
                     }
                     resp.header("Location")?.takeIf { it.isNotBlank() }
@@ -566,7 +620,7 @@ class GoogleDriveClient(
                 _state.update {
                     it.copy(
                         transferProgress = 0.15f,
-                        progressMessage = "Uploading $fileName..."
+                        progressMessage = if (targetFileId != null) "Updating $canonicalName..." else "Uploading $canonicalName..."
                     )
                 }
                 onProgress(0.15f)
@@ -674,9 +728,45 @@ class GoogleDriveClient(
         Result.failure(lastFailure ?: IOException(errMsg))
     }
 
-    private fun findExistingBackupFileIdForScope(token: String, scope: String): String? {
-        return try {
+    private fun findExistingBackupFileIdForScope(
+        token: String,
+        scope: String,
+        permanentName: String
+    ): String? {
+        val byScope = try {
             val query = "appProperties has { key='auraBackupScope' and value='$scope' } and trashed = false"
+            val url = Uri.parse(DRIVE_FILES_ENDPOINT).buildUpon()
+                .appendQueryParameter("spaces", "appDataFolder")
+                .appendQueryParameter("q", query)
+                .appendQueryParameter("fields", "files(id,name,modifiedTime,size)")
+                .appendQueryParameter("orderBy", "modifiedTime desc")
+                .appendQueryParameter("pageSize", "5")
+                .build()
+                .toString()
+
+            val req = Request.Builder()
+                .url(url)
+                .header("Authorization", "Bearer $token")
+                .get()
+                .build()
+
+            http.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) return@use null
+                val files = JSONObject(resp.body?.string().orEmpty()).optJSONArray("files") ?: return@use null
+                if (files.length() == 0) return@use null
+                files.optJSONObject(0)?.optString("id")?.takeIf { it.isNotBlank() }
+            }
+        } catch (_: Exception) {
+            null
+        }
+        return byScope ?: findExistingBackupFileIdByName(token, permanentName)
+    }
+
+    private fun findExistingBackupFileIdByName(token: String, exactName: String): String? {
+        if (exactName.isBlank()) return null
+        return try {
+            val escaped = exactName.replace("'", "\\'")
+            val query = "name = '$escaped' and trashed = false"
             val url = Uri.parse(DRIVE_FILES_ENDPOINT).buildUpon()
                 .appendQueryParameter("spaces", "appDataFolder")
                 .appendQueryParameter("q", query)
@@ -721,12 +811,14 @@ class GoogleDriveClient(
             val appProps = obj.optJSONObject("appProperties")
             DriveBackupFile(
                 id = obj.optString("id", fileId),
-                name = obj.optString("name", "aura_backup.aura"),
+                name = obj.optString("name", "Aura_Player_Backup"),
                 modifiedTime = obj.optString("modifiedTime", ""),
                 sizeBytes = parsedSize,
                 isAppDataFolder = true,
                 backupScope = appProps?.optString("auraBackupScope", "").orEmpty(),
-                originalCreatedAtMs = appProps?.optString("originalCreatedAtMs", "0")?.toLongOrNull() ?: 0L
+                originalCreatedAtMs = appProps?.optString("originalCreatedAtMs", "0")?.toLongOrNull() ?: 0L,
+                backupVersion = appProps?.optString("backupVersion", "1")?.toIntOrNull() ?: 1,
+                dataUpdatedAtMs = appProps?.optString("dataUpdatedAtMs", "0")?.toLongOrNull() ?: 0L
             )
         }
     }
@@ -761,7 +853,11 @@ class GoogleDriveClient(
                 if (!resp.isSuccessful) {
                     val body = resp.body?.string().orEmpty()
                     val detail = extractGoogleError(body) ?: "HTTP ${resp.code}"
-                    val msg = "Drive download failed: $detail"
+                    val msg = if (resp.code == 401) {
+                        "Google Drive session expired. Please reconnect your account."
+                    } else {
+                        "Drive download failed: $detail"
+                    }
                     _state.update { it.copy(isBusy = false, lastError = msg, progressMessage = null) }
                     return@withContext Result.failure(IllegalStateException(msg))
                 }
@@ -802,7 +898,11 @@ class GoogleDriveClient(
                 if (!resp.isSuccessful && resp.code != 204) {
                     val body = resp.body?.string().orEmpty()
                     val detail = extractGoogleError(body) ?: "HTTP ${resp.code}"
-                    val msg = "Could not delete Drive backup: $detail"
+                    val msg = if (resp.code == 401) {
+                        "Google Drive session expired. Please reconnect your account."
+                    } else {
+                        "Could not delete Drive backup: $detail"
+                    }
                     _state.update { it.copy(isBusy = false, lastError = msg, progressMessage = null) }
                     return@withContext Result.failure(IllegalStateException(msg))
                 }

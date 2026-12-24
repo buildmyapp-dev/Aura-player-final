@@ -365,7 +365,7 @@ class AuraRepository(private val context: Context) {
                     playCount = previous?.playCount ?: 0,
                     lastPlayedAt = previous?.lastPlayedAt ?: 0L,
                     introDetectedStartMs = if (fileChanged) -1L else (previous?.introDetectedStartMs ?: -1L),
-                    introManualStartMs = if (fileChanged) -1L else (previous?.introManualStartMs ?: -1L),
+                    introManualStartMs = previous?.introManualStartMs ?: -1L,
                     introSkipDisabled = previous?.introSkipDisabled ?: false
                 )
             }

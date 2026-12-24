@@ -104,7 +104,8 @@ fun FullMusicPlayerDialog(
     player: AuraAudioPlayer,
     onClose: () -> Unit,
     repository: AuraRepository? = null,
-    smartIntroSkipEnabled: Boolean = false,
+    smartIntroSkipEnabled: Boolean = true,
+    manualIntroActiveWhenGlobalOff: Boolean = true,
     onSwitchToVideo: ((MediaItem, List<MediaItem>, Long) -> Unit)? = null
 ) {
     val state by player.state.collectAsState()
@@ -784,9 +785,17 @@ fun FullMusicPlayerDialog(
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            text = when {
-                                track.introSkipDisabled -> "Intro Off"
-                                track.introManualStartMs >= 0L -> "Manual"
+                            text = when (
+                                com.example.player.SmartIntroSkipEngine.skipModeLabel(
+                                    track = track,
+                                    globalAutoEnabled = smartIntroSkipEnabled,
+                                    manualActiveWhenGlobalOff = manualIntroActiveWhenGlobalOff
+                                )
+                            ) {
+                                "Manual" -> "Manual"
+                                "Manual (Paused)" -> "Manual"
+                                "Automatic" -> "Auto"
+                                "Off" -> "Intro Off"
                                 else -> "Intro"
                             },
                             color = palette.textPrimary,
@@ -1080,6 +1089,7 @@ fun FullMusicPlayerDialog(
                 repository = repository,
                 player = player,
                 globalEnabled = smartIntroSkipEnabled,
+                manualActiveWhenGlobalOff = manualIntroActiveWhenGlobalOff,
                 onDismiss = { showIntroSkipDialog = false }
             )
         }
