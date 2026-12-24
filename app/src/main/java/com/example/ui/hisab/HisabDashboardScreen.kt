@@ -72,11 +72,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.model.HisabCustomerEntity
 import com.example.data.model.HisabTransactionEntity
-import com.example.data.preferences.AuraPreferencesManager
 import com.example.data.preferences.AuraUiSettings
 import com.example.data.repository.AuraRepository
-import com.example.drive.AuraBackupManager
-import com.example.drive.GoogleDriveClient
 import com.example.hisab.HisabCustomerSummary
 import com.example.hisab.HisabLedgerCalculator
 import com.example.hisab.HisabPdfGenerator
@@ -85,7 +82,6 @@ import com.example.hisab.HisabShareHelper
 import com.example.ui.components.AuraAccentStrip
 import com.example.ui.components.AuraEmptyStateCard
 import com.example.ui.components.AuraPremiumCard
-import com.example.ui.components.CompactDriveBackupStrip
 import com.example.ui.theme.AmberNeon
 import com.example.ui.theme.BlueNeon
 import com.example.ui.theme.EmeraldNeon
@@ -113,11 +109,7 @@ fun HisabDashboardScreen(
     repository: AuraRepository,
     uiSettings: AuraUiSettings,
     onOpenCustomerDetail: (String) -> Unit,
-    onRequestNotificationPermission: (onResult: (Boolean) -> Unit) -> Unit,
-    preferences: AuraPreferencesManager? = null,
-    googleDriveClient: GoogleDriveClient? = null,
-    backupManager: AuraBackupManager? = null,
-    onOpenDriveSettings: () -> Unit = {}
+    onRequestNotificationPermission: (onResult: (Boolean) -> Unit) -> Unit
 ) {
     val context = LocalContext.current
     val view = LocalView.current
@@ -282,18 +274,6 @@ fun HisabDashboardScreen(
                         modifier = Modifier
                             .weight(1f)
                             .testTag("hisab_total_payable_card")
-                    )
-                }
-
-                // Direct Google Drive Smart Backup Strip (Single permanent file: Aura_Player_My_Hisab_Backup)
-                if (preferences != null && googleDriveClient != null && backupManager != null) {
-                    CompactDriveBackupStrip(
-                        backupScope = "hisab",
-                        driveClient = googleDriveClient,
-                        backupManager = backupManager,
-                        preferences = preferences,
-                        uiSettings = uiSettings,
-                        onOpenDriveSettings = onOpenDriveSettings
                     )
                 }
 

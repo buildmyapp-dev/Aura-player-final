@@ -41,8 +41,6 @@ import com.example.data.model.NoteItem
 import com.example.data.preferences.AuraPreferencesManager
 import com.example.data.preferences.AuraUiSettings
 import com.example.data.repository.AuraRepository
-import com.example.drive.AuraBackupManager
-import com.example.drive.GoogleDriveClient
 import com.example.ui.hisab.HisabDashboardScreen
 import com.example.ui.theme.EmeraldNeon
 import com.example.ui.theme.LocalAuraPalette
@@ -67,10 +65,7 @@ fun NotebookHubScreen(
     onOpenNote: (NoteItem) -> Unit,
     onRestoreDraft: () -> Unit,
     onOpenHisabCustomer: (String) -> Unit,
-    onRequestNotificationPermission: (onResult: (Boolean) -> Unit) -> Unit,
-    googleDriveClient: GoogleDriveClient? = null,
-    backupManager: AuraBackupManager? = null,
-    onOpenDriveSettings: () -> Unit = {}
+    onRequestNotificationPermission: (onResult: (Boolean) -> Unit) -> Unit
 ) {
     val palette = LocalAuraPalette.current
     val scope = rememberCoroutineScope()
@@ -207,21 +202,14 @@ fun NotebookHubScreen(
                         uiSettings = uiSettings,
                         onCreateNewNote = onCreateNewNote,
                         onOpenNote = onOpenNote,
-                        onRestoreDraft = onRestoreDraft,
-                        googleDriveClient = googleDriveClient,
-                        backupManager = backupManager,
-                        onOpenDriveSettings = onOpenDriveSettings
+                        onRestoreDraft = onRestoreDraft
                     )
                 } else {
                     HisabDashboardScreen(
                         repository = repository,
                         uiSettings = uiSettings,
                         onOpenCustomerDetail = onOpenHisabCustomer,
-                        onRequestNotificationPermission = onRequestNotificationPermission,
-                        preferences = preferences,
-                        googleDriveClient = googleDriveClient,
-                        backupManager = backupManager,
-                        onOpenDriveSettings = onOpenDriveSettings
+                        onRequestNotificationPermission = onRequestNotificationPermission
                     )
                 }
             }

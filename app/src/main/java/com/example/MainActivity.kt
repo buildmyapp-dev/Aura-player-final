@@ -794,13 +794,7 @@ fun AuraMainApp(
                                     onOpenHisabCustomer = { customerId ->
                                         activeHisabCustomerId = customerId
                                     },
-                                    onRequestNotificationPermission = requestNotificationPermission,
-                                    googleDriveClient = googleDriveClient,
-                                    backupManager = backupManager,
-                                    onOpenDriveSettings = {
-                                        currentTab = "more"
-                                        activeMoreDetailSection = MoreDetailSection.GOOGLE_DRIVE
-                                    }
+                                    onRequestNotificationPermission = requestNotificationPermission
                                 )
                             }
                             "vault" -> {
