@@ -77,6 +77,7 @@ import com.example.ui.theme.VioletNeon
 import com.example.voice.VoiceCommand
 import com.example.voice.VoiceControlManager
 import com.example.voice.VoiceControlStatus
+import com.example.ui.theme.LocalAuraPalette
 
 @Composable
 fun VoiceControlSettingsSection(
@@ -85,6 +86,7 @@ fun VoiceControlSettingsSection(
     onRequestMicPermission: (afterGrantAction: () -> Unit) -> Unit,
     onOpenAppSettings: () -> Unit
 ) {
+    val palette = LocalAuraPalette.current
     val voiceState by voiceControlManager.uiState.collectAsState()
     var showSongQueryFallbackDialog by remember { mutableStateOf(false) }
     var manualSongQuery by remember { mutableStateOf("") }
@@ -135,7 +137,7 @@ fun VoiceControlSettingsSection(
         }
         VoiceControlStatus.DISABLED -> {
             statusLabel = "Disabled"
-            statusColor = TextSecondary
+            statusColor = palette.textSecondary
         }
     }
 
@@ -185,7 +187,7 @@ fun VoiceControlSettingsSection(
                 Column {
                     Text(
                         text = "Enable Voice Control",
-                        color = TextPrimary,
+                        color = palette.textPrimary,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -229,9 +231,9 @@ fun VoiceControlSettingsSection(
                 colors = SwitchDefaults.colors(
                     checkedThumbColor = ObsidianBg,
                     checkedTrackColor = CyanNeon,
-                    uncheckedThumbColor = TextSecondary,
-                    uncheckedTrackColor = SurfaceDark,
-                    uncheckedBorderColor = BorderSubtle
+                    uncheckedThumbColor = palette.textSecondary,
+                    uncheckedTrackColor = palette.surface,
+                    uncheckedBorderColor = palette.borderSubtle
                 ),
                 modifier = Modifier.testTag("voice_control_enable_switch")
             )
@@ -289,7 +291,7 @@ fun VoiceControlSettingsSection(
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = feedbackText,
-                        color = TextPrimary,
+                        color = palette.textPrimary,
                         fontSize = 12.sp,
                         lineHeight = 16.sp
                     )
@@ -302,8 +304,8 @@ fun VoiceControlSettingsSection(
         // Microphone Permission Explanation Box
         Surface(
             shape = RoundedCornerShape(12.dp),
-            color = SurfaceDark.copy(alpha = 0.78f),
-            border = BorderStroke(1.dp, BorderSubtle),
+            color = palette.surface.copy(alpha = 0.78f),
+            border = BorderStroke(1.dp, palette.borderSubtle),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(12.dp)) {
@@ -321,7 +323,7 @@ fun VoiceControlSettingsSection(
                         } else {
                             "Microphone Permission Explanation"
                         },
-                        color = TextPrimary,
+                        color = palette.textPrimary,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -329,7 +331,7 @@ fun VoiceControlSettingsSection(
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = "Aura Player uses the microphone only locally on your device while Voice Control is enabled to detect \"Hey Jarvis\" and run music commands. Audio is never saved, recorded, or uploaded online, and normal conversation is ignored.",
-                    color = TextSecondary,
+                    color = palette.textSecondary,
                     fontSize = 11.sp,
                     lineHeight = 15.sp
                 )
@@ -363,15 +365,15 @@ fun VoiceControlSettingsSection(
 
                         OutlinedButton(
                             onClick = onOpenAppSettings,
-                            border = BorderStroke(1.dp, BorderSubtle),
+                            border = BorderStroke(1.dp, palette.borderSubtle),
                             shape = RoundedCornerShape(10.dp),
                             modifier = Modifier
                                 .height(48.dp)
                                 .testTag("voice_open_settings_button")
                         ) {
-                            Icon(Icons.Default.Settings, contentDescription = null, tint = TextPrimary, modifier = Modifier.size(16.dp))
+                            Icon(Icons.Default.Settings, contentDescription = null, tint = palette.textPrimary, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("Settings", color = TextPrimary, fontSize = 12.sp)
+                            Text("Settings", color = palette.textPrimary, fontSize = 12.sp)
                         }
                     }
                 }
@@ -397,7 +399,7 @@ fun VoiceControlSettingsSection(
                 },
                 colors = ButtonDefaults.buttonColors(
                     containerColor = if (voiceState.isTestMode) VioletNeon else CyanNeon,
-                    contentColor = if (voiceState.isTestMode) TextPrimary else ObsidianBg
+                    contentColor = if (voiceState.isTestMode) palette.textPrimary else ObsidianBg
                 ),
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier
@@ -423,11 +425,11 @@ fun VoiceControlSettingsSection(
                 enabled = isActiveOrStarting,
                 border = BorderStroke(
                     1.dp,
-                    if (isActiveOrStarting) RoseNeon.copy(alpha = 0.7f) else BorderSubtle
+                    if (isActiveOrStarting) RoseNeon.copy(alpha = 0.7f) else palette.borderSubtle
                 ),
                 colors = ButtonDefaults.outlinedButtonColors(
                     contentColor = RoseNeon,
-                    disabledContentColor = TextSecondary.copy(alpha = 0.5f)
+                    disabledContentColor = palette.textSecondary.copy(alpha = 0.5f)
                 ),
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier
@@ -489,13 +491,13 @@ fun VoiceControlSettingsSection(
         }
 
         Spacer(modifier = Modifier.height(14.dp))
-        HorizontalDivider(color = BorderSubtle.copy(alpha = 0.7f))
+        HorizontalDivider(color = palette.borderSubtle.copy(alpha = 0.7f))
         Spacer(modifier = Modifier.height(12.dp))
 
         // Supported Commands List (English + Hindi Offline KWS)
         Text(
             text = "Supported Offline Commands (English & Hindi)",
-            color = TextPrimary,
+            color = palette.textPrimary,
             fontSize = 13.sp,
             fontWeight = FontWeight.Bold
         )
@@ -513,8 +515,8 @@ fun VoiceControlSettingsSection(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(10.dp))
-                        .background(SurfaceDark.copy(alpha = 0.75f))
-                        .border(1.dp, BorderSubtle.copy(alpha = 0.6f), RoundedCornerShape(10.dp))
+                        .background(palette.surface.copy(alpha = 0.75f))
+                        .border(1.dp, palette.borderSubtle.copy(alpha = 0.6f), RoundedCornerShape(10.dp))
                         .padding(horizontal = 10.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
@@ -535,7 +537,7 @@ fun VoiceControlSettingsSection(
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = cmd.actionDescription,
-                        color = TextSecondary,
+                        color = palette.textSecondary,
                         fontSize = 11.sp
                     )
                 }
@@ -565,7 +567,7 @@ fun VoiceControlSettingsSection(
             Spacer(modifier = Modifier.width(8.dp))
             Text(
                 text = "Android background & battery note: Jarvis uses an Android 14+ foreground microphone service with RMS silence gating and a partial wake lock while active. Android shows a persistent notification with a Stop button. For reliable screen-off listening on MIUI/ColorOS/OneUI, set Aura Player battery mode to Unrestricted in App Settings. If you Force Stop Aura Player, Android permanently terminates all listeners until you open the app and tap Enable again.",
-                color = TextSecondary,
+                color = palette.textSecondary,
                 fontSize = 10.sp,
                 lineHeight = 14.sp
             )
@@ -581,7 +583,7 @@ fun VoiceControlSettingsSection(
                     Text(
                         text = "On-device speech recognizer is unavailable on this device. Enter part of a song or artist name to fuzzy-match and play immediately:",
                         fontSize = 12.sp,
-                        color = TextSecondary
+                        color = palette.textSecondary
                     )
                     OutlinedTextField(
                         value = manualSongQuery,

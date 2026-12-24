@@ -99,6 +99,7 @@ import com.example.ui.theme.VioletNeon
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Locale
+import com.example.ui.theme.LocalAuraPalette
 
 @Composable
 fun VaultScreen(
@@ -108,6 +109,7 @@ fun VaultScreen(
     onPlayRestoredVideo: (MediaItem) -> Unit = {},
     onSectionKeyChanged: (String) -> Unit = {}
 ) {
+    val palette = LocalAuraPalette.current
     val scope = rememberCoroutineScope()
     val allVaultItems by repository.allVaultItems.collectAsState(initial = emptyList())
 
@@ -197,13 +199,13 @@ fun VaultScreen(
                         onClick = onOpenSidebar,
                         modifier = Modifier.testTag("vault_menu_button")
                     ) {
-                        Icon(Icons.Default.Menu, contentDescription = "Open Menu", tint = TextPrimary)
+                        Icon(Icons.Default.Menu, contentDescription = "Open Menu", tint = palette.textPrimary)
                     }
                     Spacer(modifier = Modifier.width(4.dp))
                     Column {
                         Text(
                             text = "Private Vault",
-                            color = TextPrimary,
+                            color = palette.textPrimary,
                             fontSize = 20.sp,
                             fontWeight = FontWeight.ExtraBold
                         )
@@ -282,10 +284,10 @@ fun VaultScreen(
                     val isSelected = activeTab == tabId
                     Surface(
                         shape = RoundedCornerShape(14.dp),
-                        color = if (isSelected) accent.copy(alpha = 0.2f) else SurfaceDark.copy(alpha = 0.85f),
+                        color = if (isSelected) accent.copy(alpha = 0.2f) else palette.surface.copy(alpha = 0.85f),
                         border = BorderStroke(
                             width = if (isSelected) 1.2.dp else 1.dp,
-                            color = if (isSelected) accent else BorderSubtle
+                            color = if (isSelected) accent else palette.borderSubtle
                         ),
                         modifier = Modifier
                             .weight(1f)
@@ -302,7 +304,7 @@ fun VaultScreen(
                         ) {
                             Text(
                                 text = label,
-                                color = if (isSelected) accent else TextSecondary,
+                                color = if (isSelected) accent else palette.textSecondary,
                                 fontSize = 12.sp,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
                             )
@@ -319,7 +321,7 @@ fun VaultScreen(
                     Text(
                         "Search vault by title or #001...",
                         fontSize = 13.sp,
-                        color = TextTertiary
+                        color = palette.textTertiary
                     )
                 },
                 leadingIcon = {
@@ -328,7 +330,7 @@ fun VaultScreen(
                 trailingIcon = {
                     if (searchQuery.isNotEmpty()) {
                         IconButton(onClick = { searchQuery = "" }) {
-                            Icon(Icons.Default.Close, contentDescription = "Clear", tint = TextSecondary, modifier = Modifier.size(16.dp))
+                            Icon(Icons.Default.Close, contentDescription = "Clear", tint = palette.textSecondary, modifier = Modifier.size(16.dp))
                         }
                     }
                 },
@@ -336,11 +338,11 @@ fun VaultScreen(
                 shape = RoundedCornerShape(14.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = CyanNeon,
-                    unfocusedBorderColor = BorderSubtle,
-                    focusedContainerColor = SurfaceElevated.copy(alpha = 0.9f),
-                    unfocusedContainerColor = SurfaceDark.copy(alpha = 0.9f),
-                    focusedTextColor = TextPrimary,
-                    unfocusedTextColor = TextPrimary,
+                    unfocusedBorderColor = palette.borderSubtle,
+                    focusedContainerColor = palette.surfaceElevated.copy(alpha = 0.9f),
+                    unfocusedContainerColor = palette.surface.copy(alpha = 0.9f),
+                    focusedTextColor = palette.textPrimary,
+                    unfocusedTextColor = palette.textPrimary,
                     cursorColor = CyanNeon
                 ),
                 modifier = Modifier
@@ -459,15 +461,15 @@ fun VaultScreen(
 
                                 Box {
                                     IconButton(onClick = { isMenuOpen = true }, modifier = Modifier.size(34.dp)) {
-                                        Icon(Icons.Default.MoreVert, contentDescription = "Vault item options", tint = TextSecondary, modifier = Modifier.size(18.dp))
+                                        Icon(Icons.Default.MoreVert, contentDescription = "Vault item options", tint = palette.textSecondary, modifier = Modifier.size(18.dp))
                                     }
                                     DropdownMenu(
                                         expanded = isMenuOpen,
                                         onDismissRequest = { isMenuOpen = false },
-                                        modifier = Modifier.background(SurfaceElevated)
+                                        modifier = Modifier.background(palette.surfaceElevated)
                                     ) {
                                         DropdownMenuItem(
-                                            text = { Text(if (item.isPinned) "Unpin" else "Pin to Top", color = TextPrimary) },
+                                            text = { Text(if (item.isPinned) "Unpin" else "Pin to Top", color = palette.textPrimary) },
                                             leadingIcon = { Icon(Icons.Default.PushPin, null, tint = AmberNeon) },
                                             onClick = {
                                                 isMenuOpen = false
@@ -491,7 +493,7 @@ fun VaultScreen(
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
                                 text = item.title,
-                                color = TextPrimary,
+                                color = palette.textPrimary,
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1,
@@ -500,7 +502,7 @@ fun VaultScreen(
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
                                 text = if (item.isLocked) "Locked Note. Tap and enter PIN to read." else item.content,
-                                color = if (item.isLocked) AmberNeon.copy(alpha = 0.85f) else TextSecondary,
+                                color = if (item.isLocked) AmberNeon.copy(alpha = 0.85f) else palette.textSecondary,
                                 fontSize = 12.sp,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
@@ -556,7 +558,7 @@ fun VaultScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .aspectRatio(if (activeTab == "video") 16f / 10f else 1f)
-                                    .background(ObsidianBg),
+                                    .background(palette.bgBottom),
                                 contentAlignment = Alignment.Center
                             ) {
                                 if (!item.isLocked && !item.uri.isNullOrBlank()) {
@@ -628,7 +630,7 @@ fun VaultScreen(
                             ) {
                                 Text(
                                     text = item.title,
-                                    color = TextPrimary,
+                                    color = palette.textPrimary,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1,
@@ -638,16 +640,16 @@ fun VaultScreen(
 
                                 Box {
                                     IconButton(onClick = { isMenuOpen = true }, modifier = Modifier.size(32.dp)) {
-                                        Icon(Icons.Default.MoreVert, contentDescription = "Options", tint = TextSecondary, modifier = Modifier.size(16.dp))
+                                        Icon(Icons.Default.MoreVert, contentDescription = "Options", tint = palette.textSecondary, modifier = Modifier.size(16.dp))
                                     }
                                     DropdownMenu(
                                         expanded = isMenuOpen,
                                         onDismissRequest = { isMenuOpen = false },
-                                        modifier = Modifier.background(SurfaceElevated)
+                                        modifier = Modifier.background(palette.surfaceElevated)
                                     ) {
                                         if (item.type == "video") {
                                             DropdownMenuItem(
-                                                text = { Text("Unlock & Move to Video Tab", color = TextPrimary) },
+                                                text = { Text("Unlock & Move to Video Tab", color = palette.textPrimary) },
                                                 leadingIcon = { Icon(Icons.Default.LockOpen, null, tint = CyanNeon) },
                                                 onClick = {
                                                     isMenuOpen = false
@@ -669,7 +671,7 @@ fun VaultScreen(
                                             )
                                         }
                                         DropdownMenuItem(
-                                            text = { Text(if (item.isPinned) "Unpin" else "Pin to Top", color = TextPrimary) },
+                                            text = { Text(if (item.isPinned) "Unpin" else "Pin to Top", color = palette.textPrimary) },
                                             leadingIcon = { Icon(Icons.Default.PushPin, null, tint = AmberNeon) },
                                             onClick = {
                                                 isMenuOpen = false
@@ -699,8 +701,8 @@ fun VaultScreen(
         pendingPhotoUri?.let { uriStr ->
             AlertDialog(
                 onDismissRequest = { pendingPhotoUri = null },
-                containerColor = SurfaceElevated,
-                title = { Text("Lock Photo in Vault", color = TextPrimary, fontWeight = FontWeight.Bold) },
+                containerColor = palette.surfaceElevated,
+                title = { Text("Lock Photo in Vault", color = palette.textPrimary, fontWeight = FontWeight.Bold) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(
@@ -747,7 +749,7 @@ fun VaultScreen(
                 },
                 dismissButton = {
                     TextButton(onClick = { pendingPhotoUri = null }) {
-                        Text("Cancel", color = TextSecondary)
+                        Text("Cancel", color = palette.textSecondary)
                     }
                 }
             )
@@ -757,8 +759,8 @@ fun VaultScreen(
         if (showAddTextModal) {
             AlertDialog(
                 onDismissRequest = { showAddTextModal = false },
-                containerColor = SurfaceElevated,
-                title = { Text("Save Locked Vault Note", color = TextPrimary, fontWeight = FontWeight.Bold) },
+                containerColor = palette.surfaceElevated,
+                title = { Text("Save Locked Vault Note", color = palette.textPrimary, fontWeight = FontWeight.Bold) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(
@@ -790,7 +792,7 @@ fun VaultScreen(
                                 onCheckedChange = { newTextIsPinned = it }
                             )
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Pin to top", fontSize = 12.sp, color = TextSecondary)
+                            Text("Pin to top", fontSize = 12.sp, color = palette.textSecondary)
                         }
                     }
                 },
@@ -823,7 +825,7 @@ fun VaultScreen(
                 },
                 dismissButton = {
                     TextButton(onClick = { showAddTextModal = false }) {
-                        Text("Cancel", color = TextSecondary)
+                        Text("Cancel", color = palette.textSecondary)
                     }
                 }
             )
@@ -833,14 +835,14 @@ fun VaultScreen(
         unlockTargetItem?.let { target ->
             AlertDialog(
                 onDismissRequest = { unlockTargetItem = null },
-                containerColor = SurfaceElevated,
-                title = { Text("Enter Vault PIN", color = TextPrimary, fontWeight = FontWeight.Bold) },
+                containerColor = palette.surfaceElevated,
+                title = { Text("Enter Vault PIN", color = palette.textPrimary, fontWeight = FontWeight.Bold) },
                 text = {
                     Column {
                         Text(
                             text = "\"${target.title}\" is PIN protected. Enter your PIN to unlock.",
                             fontSize = 12.sp,
-                            color = TextSecondary
+                            color = palette.textSecondary
                         )
                         Spacer(modifier = Modifier.height(10.dp))
                         OutlinedTextField(
@@ -883,7 +885,7 @@ fun VaultScreen(
                 },
                 dismissButton = {
                     TextButton(onClick = { unlockTargetItem = null }) {
-                        Text("Cancel", color = TextSecondary)
+                        Text("Cancel", color = palette.textSecondary)
                     }
                 }
             )
@@ -893,7 +895,7 @@ fun VaultScreen(
         viewingItem?.let { item ->
             AlertDialog(
                 onDismissRequest = { viewingItem = null },
-                containerColor = SurfaceElevated,
+                containerColor = palette.surfaceElevated,
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Surface(
@@ -909,7 +911,7 @@ fun VaultScreen(
                             )
                         }
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text(item.title, color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        Text(item.title, color = palette.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                     }
                 },
                 text = {
@@ -917,7 +919,7 @@ fun VaultScreen(
                         if (item.type == "text") {
                             Text(
                                 text = item.content,
-                                color = TextPrimary,
+                                color = palette.textPrimary,
                                 fontSize = 13.sp,
                                 lineHeight = 20.sp
                             )
@@ -934,7 +936,7 @@ fun VaultScreen(
                         } else {
                             Text(
                                 text = "Private ${item.type}: ${item.title}",
-                                color = TextSecondary,
+                                color = palette.textSecondary,
                                 fontSize = 12.sp
                             )
                         }
@@ -952,12 +954,12 @@ fun VaultScreen(
         itemToDelete?.let { item ->
             AlertDialog(
                 onDismissRequest = { itemToDelete = null },
-                containerColor = SurfaceElevated,
-                title = { Text("Delete Vault Item?", color = TextPrimary, fontWeight = FontWeight.Bold) },
+                containerColor = palette.surfaceElevated,
+                title = { Text("Delete Vault Item?", color = palette.textPrimary, fontWeight = FontWeight.Bold) },
                 text = {
                     Text(
                         "Remove \"${item.title}\" (${formatItemNumber(item.itemNumber)}) from your Private Vault?\n\nThis deletes only the Private Vault entry and does not delete original files from your phone storage.",
-                        color = TextSecondary,
+                        color = palette.textSecondary,
                         fontSize = 13.sp
                     )
                 },
@@ -976,7 +978,7 @@ fun VaultScreen(
                 },
                 dismissButton = {
                     TextButton(onClick = { itemToDelete = null }) {
-                        Text("Cancel", color = TextSecondary)
+                        Text("Cancel", color = palette.textSecondary)
                     }
                 }
             )
@@ -993,12 +995,12 @@ fun VaultScreen(
             toastMessage?.let { msg ->
                 Surface(
                     shape = RoundedCornerShape(14.dp),
-                    color = SurfaceElevated,
+                    color = palette.surfaceElevated,
                     border = BorderStroke(1.dp, AmberNeon.copy(alpha = 0.55f))
                 ) {
                     Text(
                         text = msg,
-                        color = TextPrimary,
+                        color = palette.textPrimary,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)

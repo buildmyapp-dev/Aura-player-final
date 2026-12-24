@@ -187,12 +187,12 @@ fun GeminiAssistantScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onBack, modifier = Modifier.testTag("gemini_back_button")) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = TextPrimary)
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = palette.textPrimary)
             }
             Spacer(modifier = Modifier.width(6.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text("Intelligent App Assistant", color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                Text("Optional Gemini API • Safe local fallback", color = TextSecondary, fontSize = 11.sp)
+                Text("Intelligent App Assistant", color = palette.textPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text("Optional Gemini API • Safe local fallback", color = palette.textSecondary, fontSize = 11.sp)
             }
             Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = VioletNeon, modifier = Modifier.size(24.dp))
         }
@@ -200,7 +200,7 @@ fun GeminiAssistantScreen(
         // Secure API Key & Mode Configuration Card
         Surface(
             shape = RoundedCornerShape(16.dp),
-            color = SurfaceDark,
+            color = palette.surface,
             border = BorderStroke(1.dp, VioletNeon.copy(alpha = 0.4f)),
             modifier = Modifier
                 .fillMaxWidth()
@@ -216,8 +216,8 @@ fun GeminiAssistantScreen(
                         Icon(Icons.Default.Key, contentDescription = null, tint = CyanBright, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(8.dp))
                         Column {
-                            Text("Personal Gemini API Key", color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                            Text(maskedKey, color = if (hasApiKey) EmeraldNeon else TextSecondary, fontSize = 11.sp)
+                            Text("Personal Gemini API Key", color = palette.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text(maskedKey, color = if (hasApiKey) EmeraldNeon else palette.textSecondary, fontSize = 11.sp)
                         }
                     }
                     TextButton(
@@ -239,7 +239,7 @@ fun GeminiAssistantScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Local-Only Offline Fallback Mode", color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Local-Only Offline Fallback Mode", color = palette.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         Text(
                             text = if (uiSettings.geminiLocalOnlyMode) {
                                 "Active: Zero internet calls. All 17 commands run locally."
@@ -248,7 +248,7 @@ fun GeminiAssistantScreen(
                             } else {
                                 "No API key set — automatically using local engine."
                             },
-                            color = TextSecondary,
+                            color = palette.textSecondary,
                             fontSize = 10.sp
                         )
                     }
@@ -267,7 +267,7 @@ fun GeminiAssistantScreen(
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = "Security note: Your personal key is encrypted in Android Keystore and never hardcoded in source code. Never share this personal APK with others; production multi-user apps should route AI keys through a secure backend proxy.",
-                        color = TextSecondary,
+                        color = palette.textSecondary,
                         fontSize = 10.sp,
                         lineHeight = 13.sp
                     )
@@ -296,7 +296,7 @@ fun GeminiAssistantScreen(
             ).forEach { chip ->
                 AssistChip(
                     onClick = { submitCommand(chip) },
-                    label = { Text(chip, fontSize = 11.sp, color = TextPrimary) }
+                    label = { Text(chip, fontSize = 11.sp, color = palette.textPrimary) }
                 )
             }
         }
@@ -316,10 +316,10 @@ fun GeminiAssistantScreen(
                 ) {
                     Surface(
                         shape = RoundedCornerShape(14.dp),
-                        color = if (bubble.isUser) CyanNeon.copy(alpha = 0.2f) else SurfaceDark,
+                        color = if (bubble.isUser) CyanNeon.copy(alpha = 0.2f) else palette.surface,
                         border = BorderStroke(
                             1.dp,
-                            if (bubble.isUser) CyanNeon.copy(alpha = 0.5f) else BorderSubtle
+                            if (bubble.isUser) CyanNeon.copy(alpha = 0.5f) else palette.borderSubtle
                         ),
                         modifier = Modifier.fillMaxWidth(0.88f)
                     ) {
@@ -328,7 +328,7 @@ fun GeminiAssistantScreen(
                                 Text(badge, color = VioletNeon, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                                 Spacer(modifier = Modifier.height(2.dp))
                             }
-                            Text(bubble.text, color = TextPrimary, fontSize = 13.sp, lineHeight = 18.sp)
+                            Text(bubble.text, color = palette.textPrimary, fontSize = 13.sp, lineHeight = 18.sp)
                         }
                     }
                 }
@@ -339,7 +339,7 @@ fun GeminiAssistantScreen(
         pendingFinancialAction?.let { pending ->
             Surface(
                 shape = RoundedCornerShape(16.dp),
-                color = SurfaceElevated,
+                color = palette.surfaceElevated,
                 border = BorderStroke(1.5.dp, AmberNeon),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -358,7 +358,7 @@ fun GeminiAssistantScreen(
                             Text(
                                 text = "Customer: ${pending.customer.name}\nAmount: ${HisabLedgerCalculator.formatRupees(pending.amountPaise)}\nType: $dir" +
                                     if (pending.description.isNotBlank()) "\nNote: ${pending.description}" else "",
-                                color = TextPrimary,
+                                color = palette.textPrimary,
                                 fontSize = 12.sp,
                                 lineHeight = 17.sp
                             )
@@ -366,7 +366,7 @@ fun GeminiAssistantScreen(
                         is PendingFinancialAction.CreateCustomer -> {
                             Text(
                                 text = "New Customer: ${pending.name}\nMobile: ${pending.phone}",
-                                color = TextPrimary,
+                                color = palette.textPrimary,
                                 fontSize = 12.sp
                             )
                         }
@@ -474,7 +474,7 @@ fun GeminiAssistantScreen(
                     Text(
                         text = "Your API key is encrypted locally via Android Keystore (AES-256-GCM) and never hardcoded in code. Leave blank and tap Clear Key to stay strictly local-only.",
                         fontSize = 12.sp,
-                        color = TextSecondary
+                        color = palette.textSecondary
                     )
                     OutlinedTextField(
                         value = apiKeyInput,

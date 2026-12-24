@@ -109,6 +109,10 @@ class AuraAudioPlayer(private val context: Context) {
         context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
 
     var onPersistLastTrack: ((String?, Float) -> Unit)? = null
+    var isSmartIntroSkipEnabled: (() -> Boolean)? = null
+    var onAnalyzeIntroRequested: ((MediaItem) -> Unit)? = null
+    var onTrackStartedPlaying: ((MediaItem) -> Unit)? = null
+    var onTrackPlayCountThresholdReached: ((MediaItem) -> Unit)? = null
 
     private var mediaPlayer: MediaPlayer? = null
     private var audioEqualizer: Equalizer? = null
@@ -123,6 +127,9 @@ class AuraAudioPlayer(private val context: Context) {
     private var pendingSeekMs: Long = -1L
     private var lastPersistedAtMs: Long = 0L
     private var lastPersistedTrackId: String? = null
+    private var sessionPlayedMs: Long = 0L
+    private var playCountRecordedForSession: Boolean = false
+    private var lastTickAtMs: Long = 0L
 
     private val focusChangeListener = AudioManager.OnAudioFocusChangeListener { focusChange ->
         when (focusChange) {
@@ -248,12 +255,31 @@ class AuraAudioPlayer(private val context: Context) {
                                 _state.update {
                                     it.copy(currentTime = currentSec, duration = totalSec)
                                 }
+                                val nowTick = System.currentTimeMillis()
+                                if (lastTickAtMs > 0L) {
+                                    val delta = (nowTick - lastTickAtMs).coerceIn(0L, 1_000L)
+                                    sessionPlayedMs += delta
+                                    val activeTrack = snapshot.currentTrack
+                                    if (activeTrack != null && !playCountRecordedForSession && activeTrack.type == "audio") {
+                                        val totalMs = (totalSec * 1000f).toLong().coerceAtLeast(1_000L)
+                                        val thresholdMs = (totalMs / 3L).coerceIn(5_000L, 30_000L)
+                                        if (sessionPlayedMs >= thresholdMs) {
+                                            playCountRecordedForSession = true
+                                            onTrackPlayCountThresholdReached?.invoke(activeTrack)
+                                        }
+                                    }
+                                }
+                                lastTickAtMs = nowTick
                                 persistLastTrack(force = false)
+                            } else {
+                                lastTickAtMs = 0L
                             }
                         } catch (_: IllegalStateException) {
-                            // Player may be transitioning
+                            lastTickAtMs = 0L
                         }
                     }
+                } else {
+                    lastTickAtMs = 0L
                 }
                 delay(250)
             }
@@ -269,7 +295,29 @@ class AuraAudioPlayer(private val context: Context) {
 
         val generation = ++playGeneration
         isPlayerPrepared = false
-        val clampedStartSec = startPosSec.coerceAtLeast(0f)
+        sessionPlayedMs = 0L
+        playCountRecordedForSession = false
+        lastTickAtMs = 0L
+
+        val smartIntroOn = isSmartIntroSkipEnabled?.invoke() == true
+        val effectiveStartSec = if (startPosSec <= 0.05f && smartIntroOn && track.type == "audio") {
+            val durMs = track.duration.coerceAtLeast(0L) * 1000L
+            val smartMs = SmartIntroSkipEngine.computeEffectivePlaybackStartMs(
+                detectedVocalStartMs = track.introDetectedStartMs,
+                manualStartMs = track.introManualStartMs,
+                disabledForSong = track.introSkipDisabled,
+                durationMs = durMs
+            )
+            if (track.introDetectedStartMs < 0L && track.introManualStartMs < 0L && !track.introSkipDisabled) {
+                // Analyze asynchronously on background thread so playback starts with zero delay
+                onAnalyzeIntroRequested?.invoke(track)
+            }
+            smartMs / 1000f
+        } else {
+            startPosSec.coerceAtLeast(0f)
+        }
+
+        val clampedStartSec = effectiveStartSec.coerceAtLeast(0f)
         pendingSeekMs = if (clampedStartSec > 0.25f) (clampedStartSec * 1000f).toLong() else -1L
         pausedByTransientFocusLoss = false
 
@@ -284,6 +332,9 @@ class AuraAudioPlayer(private val context: Context) {
             )
         }
         persistLastTrack(force = true)
+        if (track.type == "audio") {
+            onTrackStartedPlaying?.invoke(track)
+        }
 
         try {
             releaseEqualizer()

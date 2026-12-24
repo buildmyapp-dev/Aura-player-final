@@ -198,12 +198,12 @@ fun GoogleDriveScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onBack, modifier = Modifier.testTag("drive_back_button")) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = TextPrimary)
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = palette.textPrimary)
             }
             Spacer(modifier = Modifier.width(6.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text("Google Drive Backup & Sync", color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                Text("Personal OAuth 2.0 PKCE • Zero Firebase required", color = TextSecondary, fontSize = 11.sp)
+                Text("Google Drive Backup & Sync", color = palette.textPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text("Personal OAuth 2.0 PKCE • Zero Firebase required", color = palette.textSecondary, fontSize = 11.sp)
             }
             if (driveState.isBusy) {
                 CircularProgressIndicator(modifier = Modifier.size(20.dp), color = CyanNeon, strokeWidth = 2.dp)
@@ -220,7 +220,7 @@ fun GoogleDriveScreen(
             // 1. Account Connection Card
             Surface(
                 shape = RoundedCornerShape(16.dp),
-                color = SurfaceDark,
+                color = palette.surface,
                 border = BorderStroke(
                     1.dp,
                     if (driveState.isConnected) EmeraldNeon.copy(alpha = 0.55f) else CyanNeon.copy(alpha = 0.35f)
@@ -239,7 +239,7 @@ fun GoogleDriveScreen(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = if (driveState.isConnected) "Google Drive Connected" else "Not Connected",
-                                color = TextPrimary,
+                                color = palette.textPrimary,
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -247,7 +247,7 @@ fun GoogleDriveScreen(
                                 text = driveState.accountEmail
                                     ?: if (driveState.isConnected) "Authenticated personal Google account"
                                     else "Local-first storage active. Connect Drive anytime for cloud backup.",
-                                color = if (driveState.isConnected) EmeraldNeon else TextSecondary,
+                                color = if (driveState.isConnected) EmeraldNeon else palette.textSecondary,
                                 fontSize = 11.sp
                             )
                         }
@@ -257,16 +257,16 @@ fun GoogleDriveScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(SurfaceElevated, RoundedCornerShape(10.dp))
+                            .background(palette.surfaceElevated, RoundedCornerShape(10.dp))
                             .padding(horizontal = 10.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Google Cloud OAuth Client ID", color = TextSecondary, fontSize = 10.sp)
+                            Text("Google Cloud OAuth Client ID", color = palette.textSecondary, fontSize = 10.sp)
                             Text(
                                 text = driveClient.getMaskedClientId(),
-                                color = TextPrimary,
+                                color = palette.textPrimary,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
@@ -291,10 +291,10 @@ fun GoogleDriveScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Include Media Upload Permission (drive.file)", color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Include Media Upload Permission (drive.file)", color = palette.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                             Text(
                                 text = "Off = minimum appDataFolder scope only (Notebook & My Hisaab). On = also allow uploading Audio/Video/Photos/Docs.",
-                                color = TextSecondary,
+                                color = palette.textSecondary,
                                 fontSize = 10.sp,
                                 lineHeight = 14.sp
                             )
@@ -379,7 +379,7 @@ fun GoogleDriveScreen(
                 ) {
                     Text(
                         text = bannerMsg,
-                        color = TextPrimary,
+                        color = palette.textPrimary,
                         fontSize = 12.sp,
                         lineHeight = 16.sp,
                         modifier = Modifier.padding(12.dp)
@@ -390,15 +390,15 @@ fun GoogleDriveScreen(
             // 2. Six Backup Categories Selection
             Surface(
                 shape = RoundedCornerShape(16.dp),
-                color = SurfaceDark,
-                border = BorderStroke(1.dp, BorderSubtle),
+                color = palette.surface,
+                border = BorderStroke(1.dp, palette.borderSubtle),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("Backup Categories (6 Separate Options)", color = CyanBright, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                     Text(
                         text = "Choose exactly what to include in structured JSON backups. Notebook & My Hisaab IDs, dates, amounts, and notes are preserved.",
-                        color = TextSecondary,
+                        color = palette.textSecondary,
                         fontSize = 11.sp
                     )
                     Spacer(modifier = Modifier.height(4.dp))
@@ -426,8 +426,8 @@ fun GoogleDriveScreen(
                                 colors = CheckboxDefaults.colors(checkedColor = CyanNeon, checkmarkColor = ObsidianBg)
                             )
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(cat.label, color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                                Text(cat.description, color = TextSecondary, fontSize = 10.sp)
+                                Text(cat.label, color = palette.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                Text(cat.description, color = palette.textSecondary, fontSize = 10.sp)
                             }
                         }
                     }
@@ -441,8 +441,8 @@ fun GoogleDriveScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Automatic Backup Preference", color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                            Text("Keep local safety snapshot & remind to sync changes to Drive", color = TextSecondary, fontSize = 10.sp)
+                            Text("Automatic Backup Preference", color = palette.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Keep local safety snapshot & remind to sync changes to Drive", color = palette.textSecondary, fontSize = 10.sp)
                         }
                         Switch(
                             checked = uiSettings.driveAutoBackupEnabled,
@@ -543,7 +543,7 @@ fun GoogleDriveScreen(
                                 .height(48.dp)
                                 .testTag("drive_export_local_json_button")
                         ) {
-                            Text("Local JSON Export", color = TextPrimary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Local JSON Export", color = palette.textPrimary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                         }
 
                         OutlinedButton(
@@ -566,8 +566,8 @@ fun GoogleDriveScreen(
             if (driveState.isConnected) {
                 Surface(
                     shape = RoundedCornerShape(16.dp),
-                    color = SurfaceDark,
-                    border = BorderStroke(1.dp, BorderSubtle),
+                    color = palette.surface,
+                    border = BorderStroke(1.dp, palette.borderSubtle),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -576,7 +576,7 @@ fun GoogleDriveScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("Cloud Backups on Google Drive", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            Text("Cloud Backups on Google Drive", color = palette.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                             IconButton(onClick = { scope.launch { driveClient.listBackupFiles() } }) {
                                 Icon(Icons.Default.Refresh, contentDescription = "Refresh Backups", tint = CyanBright)
                             }
@@ -584,22 +584,22 @@ fun GoogleDriveScreen(
                         if (driveState.backups.isEmpty()) {
                             Text(
                                 text = "No cloud backups found yet. Tap \"Backup to Drive\" above to create your first structured backup.",
-                                color = TextSecondary,
+                                color = palette.textSecondary,
                                 fontSize = 12.sp
                             )
                         } else {
                             driveState.backups.forEach { file ->
                                 Surface(
                                     shape = RoundedCornerShape(12.dp),
-                                    color = SurfaceElevated,
-                                    border = BorderStroke(1.dp, BorderSubtle),
+                                    color = palette.surfaceElevated,
+                                    border = BorderStroke(1.dp, palette.borderSubtle),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        Text(file.name, color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                        Text(file.name, color = palette.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                         Text(
                                             text = "Modified: ${file.modifiedTime.ifBlank { "Recently" }} • ${file.sizeBytes / 1024} KB",
-                                            color = TextSecondary,
+                                            color = palette.textSecondary,
                                             fontSize = 10.sp
                                         )
                                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -642,15 +642,15 @@ fun GoogleDriveScreen(
             // 4. Optional Media Uploads Card
             Surface(
                 shape = RoundedCornerShape(16.dp),
-                color = SurfaceDark,
-                border = BorderStroke(1.dp, BorderSubtle),
+                color = palette.surface,
+                border = BorderStroke(1.dp, palette.borderSubtle),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Optional Media & Document Uploads", color = VioletNeon, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                     Text(
                         text = "Upload selected Audio, Videos, Images, or Documents to your personal Google Drive. Requires enabling \"Include Media Upload Permission (drive.file)\" above (max 25 MB per file). Never affects Notebook or My Hisaab backups.",
-                        color = TextSecondary,
+                        color = palette.textSecondary,
                         fontSize = 11.sp,
                         lineHeight = 15.sp
                     )
@@ -685,7 +685,7 @@ fun GoogleDriveScreen(
             // 5. Google Cloud OAuth Setup Instructions (Transparent, No Hardcoded Secrets)
             Surface(
                 shape = RoundedCornerShape(16.dp),
-                color = SurfaceDark,
+                color = palette.surface,
                 border = BorderStroke(1.dp, BlueNeon.copy(alpha = 0.35f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -693,7 +693,7 @@ fun GoogleDriveScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Default.Security, contentDescription = null, tint = BlueNeon, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Google Cloud OAuth Setup Guide (No Firebase Needed)", color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        Text("Google Cloud OAuth Setup Guide (No Firebase Needed)", color = palette.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     }
                     Text(
                         text = """
@@ -705,7 +705,7 @@ fun GoogleDriveScreen(
                             6. Redirect URI handled automatically: com.example:/oauth2redirect (PKCE S256 — no client secret needed or stored).
                             7. Copy your Android Client ID and paste it via the "Edit" button above. Tokens are encrypted with Android Keystore AES-256-GCM.
                         """.trimIndent(),
-                        color = TextSecondary,
+                        color = palette.textSecondary,
                         fontSize = 11.sp,
                         lineHeight = 16.sp
                     )
@@ -726,7 +726,7 @@ fun GoogleDriveScreen(
                     Text(
                         text = "Enter your personal Android OAuth 2.0 Client ID (ends with .apps.googleusercontent.com). No OAuth client secret is required because Aura Player uses PKCE S256.",
                         fontSize = 12.sp,
-                        color = TextSecondary
+                        color = palette.textSecondary
                     )
                     OutlinedTextField(
                         value = clientIdInput,
@@ -822,7 +822,7 @@ fun GoogleDriveScreen(
                     Text(
                         text = "Backup v${restorePreview.schemaVersion} • Notes: ${restorePreview.noteCount}, Customers: ${restorePreview.customerCount}, Transactions: ${restorePreview.transactionCount}. A local safety backup will be created automatically before restoring, and duplicate records are prevented.",
                         fontSize = 11.sp,
-                        color = TextSecondary
+                        color = palette.textSecondary
                     )
                     BackupCategory.entries.forEach { cat ->
                         val available = cat in restorePreview.availableCategories
@@ -840,7 +840,7 @@ fun GoogleDriveScreen(
                             Text(
                                 text = cat.label + if (!available) " (not in file)" else "",
                                 fontSize = 12.sp,
-                                color = if (available) TextPrimary else TextSecondary
+                                color = if (available) palette.textPrimary else palette.textSecondary
                             )
                         }
                     }

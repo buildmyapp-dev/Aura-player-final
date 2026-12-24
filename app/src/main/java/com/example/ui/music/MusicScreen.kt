@@ -38,10 +38,13 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Album
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Equalizer
+import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Info
@@ -50,8 +53,10 @@ import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PlaylistAdd
+import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.SelectAll
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.Sort
@@ -154,6 +159,19 @@ internal fun filterAndSortMusicTracks(
     return when (sortOrder) {
         "name_desc" -> filtered.sortedByDescending { resolvedTitle(it).lowercase() }
         "date" -> filtered.sortedByDescending { it.addedAt }
+        "recent_played" -> filtered.sortedWith(
+            compareByDescending<MediaItem> { it.lastPlayedAt }
+                .thenBy { resolvedTitle(it).lowercase() }
+        )
+        "most_played" -> filtered.sortedWith(
+            compareByDescending<MediaItem> { it.playCount }
+                .thenByDescending { it.lastPlayedAt }
+                .thenBy { resolvedTitle(it).lowercase() }
+        )
+        "duration" -> filtered.sortedWith(
+            compareByDescending<MediaItem> { it.duration }
+                .thenBy { resolvedTitle(it).lowercase() }
+        )
         "folder" -> filtered.sortedWith(
             compareBy({ it.folder.lowercase() }, { resolvedTitle(it).lowercase() })
         )
@@ -171,15 +189,21 @@ internal fun nextMusicSortOrder(current: String): String = when (current) {
 internal fun musicSortChipLabel(sortOrder: String): String = when (sortOrder) {
     "name_desc" -> "Z-A"
     "date" -> "New"
+    "recent_played" -> "Recent"
+    "most_played" -> "Most"
+    "duration" -> "Duration"
     "folder" -> "Folder"
     else -> "A-Z"
 }
 
 internal fun musicSortToastLabel(sortOrder: String): String = when (sortOrder) {
-    "name_desc" -> "Title (Z–A)"
+    "name_desc" -> "Z–A"
     "date" -> "Recently Added"
+    "recent_played" -> "Recently Played"
+    "most_played" -> "Most Played"
+    "duration" -> "Duration"
     "folder" -> "Folder"
-    else -> "Title (A–Z)"
+    else -> "A–Z"
 }
 
 @Composable
@@ -189,6 +213,7 @@ fun MusicScreen(
     permissionState: MediaPermissionState,
     activeSubTab: String = "songs",
     musicSortOrder: String = "name",
+    smartIntroSkipEnabled: Boolean = false,
     onSortOrderChange: (String) -> Unit = {},
     onSubTabChange: (String) -> Unit = {},
     onRequestAudioPermission: () -> Unit,
@@ -214,9 +239,16 @@ fun MusicScreen(
     var groupFilter by remember { mutableStateOf<MusicGroupFilter?>(null) }
     var searchQuery by remember { mutableStateOf("") }
     var isSearchExpanded by remember { mutableStateOf(false) }
+    var isSortMenuOpen by remember { mutableStateOf(false) }
+
+    // Long-press multi-selection state
+    var isSelectionMode by remember { mutableStateOf(false) }
+    var selectedTrackIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var showBulkDeleteConfirm by remember { mutableStateOf(false) }
 
     // Dialogs & Toast
     var infoTargetTrack by remember { mutableStateOf<MediaItem?>(null) }
+    var introSkipTargetTrack by remember { mutableStateOf<MediaItem?>(null) }
     var deleteTargetTrack by remember { mutableStateOf<MediaItem?>(null) }
     var pendingConsentDelete by remember { mutableStateOf<Pair<MediaItem, String>?>(null) }
     var editLabelTarget by remember { mutableStateOf<Triple<String, String, String>?>(null) }
@@ -569,89 +601,198 @@ fun MusicScreen(
                 }
             }
 
-            // Action Strip for Songs / Favorites / Drill-down
+            // Action Strip OR Multi-Selection Toolbar for Songs / Favorites / Drill-down
             val showingTrackList = activeSubTab == "songs" || activeSubTab == "favorites" || groupFilter != null
-            if (showingTrackList && displayedTracks.isNotEmpty()) {
-                Row(
+            if (showingTrackList && isSelectionMode) {
+                val displayedIds = displayedTracks.map { it.id }.toSet()
+                val activeSelectedIds = selectedTrackIds.intersect(displayedIds)
+                val allSelected = displayedTracks.isNotEmpty() && activeSelectedIds.size == displayedTracks.size
+                val selectedTracks = displayedTracks.filter { it.id in activeSelectedIds }
+                val allSelectedFav = selectedTracks.isNotEmpty() && selectedTracks.all { it.isFavorite }
+
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = palette.primaryAccent.copy(alpha = if (palette.isLight) 0.12f else 0.18f),
+                    border = BorderStroke(1.dp, palette.primaryAccent.copy(alpha = 0.55f)),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(bottom = 10.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                        .padding(bottom = 10.dp)
+                        .testTag("music_selection_toolbar")
                 ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = palette.primaryAccent.copy(alpha = if (palette.isLight) 0.14f else 0.18f),
-                            border = BorderStroke(1.dp, palette.primaryAccent.copy(alpha = 0.45f)),
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(12.dp))
-                                .clickable { player.playTrack(displayedTracks[0], displayedTracks) }
-                                .testTag("music_play_all_button")
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
                         ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                            IconButton(
+                                onClick = {
+                                    isSelectionMode = false
+                                    selectedTrackIds = emptySet()
+                                }
                             ) {
-                                Icon(Icons.Default.PlayArrow, null, tint = palette.primaryAccent, modifier = Modifier.size(17.dp))
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(
-                                    text = "Play (${displayedTracks.size})",
-                                    color = palette.primaryAccent,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold
+                                Icon(Icons.Default.Close, contentDescription = "Cancel Selection", tint = palette.textPrimary)
+                            }
+                            Text(
+                                text = if (activeSelectedIds.size == 1) "1 Song Selected" else "${activeSelectedIds.size} Songs Selected",
+                                color = palette.textPrimary,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(
+                                onClick = {
+                                    selectedTrackIds = if (allSelected) emptySet() else displayedIds
+                                }
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.SelectAll,
+                                    contentDescription = if (allSelected) "Deselect All" else "Select All",
+                                    tint = if (allSelected) palette.primaryAccent else palette.textPrimary
+                                )
+                            }
+                            IconButton(
+                                enabled = selectedTracks.isNotEmpty(),
+                                onClick = {
+                                    val targetFav = !allSelectedFav
+                                    scope.launch {
+                                        selectedTracks.forEach { t ->
+                                            if (t.isFavorite != targetFav) {
+                                                repository.toggleFavorite(t.id, targetFav)
+                                                player.updateTrackMetadata(t.copy(isFavorite = targetFav))
+                                            }
+                                        }
+                                    }
+                                    showToast(
+                                        if (targetFav) "Added ${selectedTracks.size} song(s) to Favorites"
+                                        else "Removed ${selectedTracks.size} song(s) from Favorites"
+                                    )
+                                }
+                            ) {
+                                Icon(
+                                    imageVector = if (allSelectedFav) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+                                    contentDescription = "Toggle Favorites",
+                                    tint = if (selectedTracks.isNotEmpty()) RoseNeon else palette.textTertiary
+                                )
+                            }
+                            IconButton(
+                                enabled = selectedTracks.isNotEmpty(),
+                                onClick = { showBulkDeleteConfirm = true }
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Delete,
+                                    contentDescription = "Delete Selected",
+                                    tint = if (selectedTracks.isNotEmpty()) RoseNeon else palette.textTertiary
                                 )
                             }
                         }
+                    }
+                }
+            } else if (showingTrackList && displayedTracks.isNotEmpty()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(11.dp),
+                        color = palette.primaryAccent.copy(alpha = if (palette.isLight) 0.14f else 0.18f),
+                        border = BorderStroke(1.dp, palette.primaryAccent.copy(alpha = 0.48f)),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(11.dp))
+                            .clickable { player.playTrack(displayedTracks[0], displayedTracks) }
+                            .testTag("music_play_all_button")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Default.PlayArrow, null, tint = palette.primaryAccent, modifier = Modifier.size(17.dp))
+                            Spacer(modifier = Modifier.width(5.dp))
+                            Text(
+                                text = "Play (${displayedTracks.size})",
+                                color = palette.primaryAccent,
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
 
+                    Box {
                         Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = palette.surfaceElevated.copy(alpha = 0.92f),
-                            border = BorderStroke(1.dp, VioletNeon.copy(alpha = 0.35f)),
+                            shape = RoundedCornerShape(11.dp),
+                            color = palette.surfaceElevated.copy(alpha = if (palette.isGlass) palette.glassAlpha else 0.92f),
+                            border = BorderStroke(1.dp, palette.borderSubtle),
                             modifier = Modifier
-                                .clip(RoundedCornerShape(12.dp))
-                                .clickable {
-                                    if (!playerState.isShuffle) player.toggleShuffle()
-                                    player.playTrack(displayedTracks.random(), displayedTracks)
-                                }
-                                .testTag("music_shuffle_button")
+                                .clip(RoundedCornerShape(11.dp))
+                                .clickable { isSortMenuOpen = true }
+                                .testTag("music_sort_button")
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(Icons.Default.Shuffle, null, tint = VioletNeon, modifier = Modifier.size(16.dp))
+                                Icon(Icons.Default.Sort, contentDescription = "Sort songs", tint = palette.primaryAccent, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(5.dp))
-                                Text("Shuffle", color = palette.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    text = musicSortChipLabel(musicSortOrder),
+                                    color = palette.textPrimary,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
                             }
                         }
-                    }
-
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = palette.surfaceElevated.copy(alpha = 0.9f),
-                        border = BorderStroke(1.dp, palette.borderSubtle),
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable {
-                                val next = nextMusicSortOrder(musicSortOrder)
-                                onSortOrderChange(next)
-                                showToast("Sorted by ${musicSortToastLabel(next)}")
-                            }
-                            .testTag("music_sort_button")
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                        DropdownMenu(
+                            expanded = isSortMenuOpen,
+                            onDismissRequest = { isSortMenuOpen = false },
+                            modifier = Modifier.background(palette.surfaceElevated)
                         ) {
-                            Icon(Icons.Default.Sort, contentDescription = "Sort songs", tint = palette.primaryAccent, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = musicSortChipLabel(musicSortOrder),
-                                color = palette.textSecondary,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold
+                            val sortOptions = listOf(
+                                "recent_played" to "Recently Played",
+                                "most_played" to "Most Played",
+                                "date" to "Recently Added",
+                                "name" to "A–Z",
+                                "name_desc" to "Z–A",
+                                "duration" to "Duration",
+                                "folder" to "Folder"
                             )
+                            sortOptions.forEach { (key, label) ->
+                                val isSelected = musicSortOrder == key
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            text = label,
+                                            color = if (isSelected) palette.primaryAccent else palette.textPrimary,
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                                        )
+                                    },
+                                    trailingIcon = if (isSelected) {
+                                        {
+                                            Icon(
+                                                imageVector = Icons.Default.Check,
+                                                contentDescription = null,
+                                                tint = palette.primaryAccent,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
+                                    } else null,
+                                    onClick = {
+                                        isSortMenuOpen = false
+                                        onSortOrderChange(key)
+                                        showToast("Sorted by ${musicSortToastLabel(key)}")
+                                    }
+                                )
+                            }
                         }
                     }
                 }
@@ -724,7 +865,7 @@ fun MusicScreen(
                 } else {
                     LazyColumn(
                         modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(7.dp),
                         contentPadding = PaddingValues(bottom = 124.dp)
                     ) {
                         itemsIndexed(
@@ -733,7 +874,13 @@ fun MusicScreen(
                             contentType = { _, _ -> "music_track_row" }
                         ) { index, track ->
                             val isCurrent = playerState.currentTrack?.id == track.id
-                            val cardAccent = if (isCurrent) palette.primaryAccent else if (track.isFavorite) RoseNeon else auraAccentForIndex(index)
+                            val isSelected = isSelectionMode && track.id in selectedTrackIds
+                            val cardAccent = when {
+                                isSelected -> palette.primaryAccent
+                                isCurrent -> palette.primaryAccent
+                                track.isFavorite -> RoseNeon
+                                else -> auraAccentForIndex(index)
+                            }
                             var isMenuOpen by remember { mutableStateOf(false) }
 
                             Box(modifier = Modifier.fillMaxWidth()) {
@@ -742,42 +889,70 @@ fun MusicScreen(
                                         .fillMaxWidth()
                                         .testTag("song_card_${track.id}"),
                                     accentColor = cardAccent,
-                                    isHighlighted = isCurrent,
+                                    isHighlighted = isCurrent || isSelected,
                                     trackCursorTarget = false,
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-                                    onClick = { player.playTrack(track, displayedTracks) },
-                                    onLongClick = { isMenuOpen = true }
+                                    cornerRadius = 14.dp,
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 7.dp),
+                                    onClick = {
+                                        if (isSelectionMode) {
+                                            val updated = if (track.id in selectedTrackIds) {
+                                                selectedTrackIds - track.id
+                                            } else {
+                                                selectedTrackIds + track.id
+                                            }
+                                            selectedTrackIds = updated
+                                            if (updated.isEmpty()) isSelectionMode = false
+                                        } else {
+                                            player.playTrack(track, displayedTracks)
+                                        }
+                                    },
+                                    onLongClick = {
+                                        isSelectionMode = true
+                                        selectedTrackIds = selectedTrackIds + track.id
+                                    }
                                 ) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        AuraAccentStrip(
-                                            color = cardAccent,
-                                            height = 40.dp
-                                        )
-                                        Spacer(modifier = Modifier.width(10.dp))
+                                        if (isSelectionMode) {
+                                            Icon(
+                                                imageVector = if (isSelected) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
+                                                contentDescription = if (isSelected) "Selected" else "Not selected",
+                                                tint = if (isSelected) palette.primaryAccent else palette.textTertiary,
+                                                modifier = Modifier
+                                                    .padding(end = 8.dp)
+                                                    .size(21.dp)
+                                            )
+                                        } else {
+                                            AuraAccentStrip(
+                                                color = cardAccent,
+                                                height = 36.dp,
+                                                width = 3.5.dp
+                                            )
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                        }
 
                                         // Real Embedded Album Artwork (memory + disk cached, async)
                                         SongArtworkImage(
                                             uri = track.uri,
                                             contentDescription = track.name,
                                             accentColor = cardAccent,
-                                            targetSizePx = 144,
+                                            targetSizePx = 132,
                                             isPlayingIndicator = isCurrent && playerState.isPlaying,
                                             fallbackIcon = Icons.Default.MusicNote,
-                                            fallbackIconSize = 22.dp,
+                                            fallbackIconSize = 20.dp,
                                             modifier = Modifier
-                                                .size(48.dp)
-                                                .clip(RoundedCornerShape(12.dp))
+                                                .size(44.dp)
+                                                .clip(RoundedCornerShape(11.dp))
                                                 .border(
                                                     1.dp,
                                                     cardAccent.copy(alpha = if (isCurrent) 0.72f else 0.3f),
-                                                    RoundedCornerShape(12.dp)
+                                                    RoundedCornerShape(11.dp)
                                                 )
                                         )
 
-                                        Spacer(modifier = Modifier.width(12.dp))
+                                        Spacer(modifier = Modifier.width(10.dp))
 
                                         // Clean Song Metadata
                                         val shownTitle = displayTitle("media:${track.id}", track.name)
@@ -785,35 +960,35 @@ fun MusicScreen(
                                             Text(
                                                 text = shownTitle,
                                                 color = if (isCurrent) palette.primaryAccent else palette.textPrimary,
-                                                fontSize = 14.sp,
+                                                fontSize = 13.5.sp,
                                                 fontWeight = FontWeight.Bold,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
-                                            Spacer(modifier = Modifier.height(2.dp))
+                                            Spacer(modifier = Modifier.height(1.dp))
                                             Text(
                                                 text = "${track.artist?.takeIf { it.isNotBlank() } ?: "Unknown Artist"} • ${track.album?.takeIf { it.isNotBlank() } ?: track.folder}",
                                                 color = palette.textSecondary,
-                                                fontSize = 11.sp,
+                                                fontSize = 10.5.sp,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
-                                            Spacer(modifier = Modifier.height(4.dp))
+                                            Spacer(modifier = Modifier.height(2.dp))
                                             Row(
                                                 verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
                                             ) {
                                                 Text(
                                                     text = formatMediaDuration(track.duration),
                                                     color = palette.primaryAccent,
-                                                    fontSize = 10.sp,
+                                                    fontSize = 9.5.sp,
                                                     fontFamily = FontFamily.Monospace,
                                                     fontWeight = FontWeight.SemiBold
                                                 )
                                                 Text(
                                                     text = "• ${track.format} • ${track.folder}",
                                                     color = palette.textTertiary,
-                                                    fontSize = 10.sp,
+                                                    fontSize = 9.5.sp,
                                                     maxLines = 1,
                                                     overflow = TextOverflow.Ellipsis
                                                 )
@@ -833,7 +1008,7 @@ fun MusicScreen(
                                                 )
                                             },
                                             modifier = Modifier
-                                                .size(44.dp)
+                                                .size(38.dp)
                                                 .testTag("favorite_button_${track.id}")
                                         ) {
                                             Icon(
@@ -848,25 +1023,26 @@ fun MusicScreen(
                                                     "Add to Favorites"
                                                 },
                                                 tint = if (track.isFavorite) RoseNeon else palette.textSecondary,
-                                                modifier = Modifier.size(22.dp)
+                                                modifier = Modifier.size(20.dp)
                                             )
                                         }
 
-                                        // Overflow Menu Button (also opened via long-press on the card)
-                                        Box {
-                                            IconButton(
-                                                onClick = { isMenuOpen = true },
-                                                modifier = Modifier
-                                                    .size(38.dp)
-                                                    .testTag("song_options_${track.id}")
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Default.MoreVert,
-                                                    contentDescription = "Song options",
-                                                    tint = palette.textSecondary,
-                                                    modifier = Modifier.size(18.dp)
-                                                )
-                                            }
+                                        // Overflow Menu Button (ONLY opens the three-dot options menu; hidden in selection mode)
+                                        if (!isSelectionMode) {
+                                            Box {
+                                                IconButton(
+                                                    onClick = { isMenuOpen = true },
+                                                    modifier = Modifier
+                                                        .size(34.dp)
+                                                        .testTag("song_options_${track.id}")
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Default.MoreVert,
+                                                        contentDescription = "Song options",
+                                                        tint = palette.textSecondary,
+                                                        modifier = Modifier.size(18.dp)
+                                                    )
+                                                }
 
                                             DropdownMenu(
                                                 expanded = isMenuOpen,
@@ -989,6 +1165,16 @@ fun MusicScreen(
                                                     }
                                                 )
                                                 DropdownMenuItem(
+                                                    text = { Text("Intro Skip Settings", color = palette.textPrimary) },
+                                                    leadingIcon = {
+                                                        Icon(Icons.Default.FastForward, contentDescription = null, tint = palette.primaryAccent)
+                                                    },
+                                                    onClick = {
+                                                        isMenuOpen = false
+                                                        introSkipTargetTrack = track
+                                                    }
+                                                )
+                                                DropdownMenuItem(
                                                     text = { Text("Delete Song", color = RoseNeon) },
                                                     leadingIcon = {
                                                         Icon(Icons.Default.Delete, contentDescription = null, tint = RoseNeon)
@@ -998,6 +1184,7 @@ fun MusicScreen(
                                                         deleteTargetTrack = track
                                                     }
                                                 )
+                                            }
                                             }
                                         }
                                     }
@@ -1555,6 +1742,85 @@ fun MusicScreen(
                 confirmButton = {
                     TextButton(onClick = { infoTargetTrack = null }) {
                         Text("Close", color = palette.primaryAccent, fontWeight = FontWeight.Bold)
+                    }
+                }
+            )
+        }
+
+        // Per-Song Smart Intro Skip Adjustment Dialog
+        introSkipTargetTrack?.let { track ->
+            IntroSkipAdjustDialog(
+                track = track,
+                repository = repository,
+                player = player,
+                globalEnabled = smartIntroSkipEnabled,
+                onFeedback = { msg -> showToast(msg) },
+                onDismiss = { introSkipTargetTrack = null }
+            )
+        }
+
+        // Bulk Multi-Selection Delete Confirmation Dialog
+        if (showBulkDeleteConfirm) {
+            val selectedTracks = displayedTracks.filter { it.id in selectedTrackIds }
+            val inPlaylist = groupFilter?.kind == "playlist"
+            AlertDialog(
+                onDismissRequest = { showBulkDeleteConfirm = false },
+                containerColor = palette.surfaceElevated,
+                title = {
+                    Text(
+                        text = if (inPlaylist) {
+                            "Remove ${selectedTracks.size} Song(s)?"
+                        } else {
+                            "Delete ${selectedTracks.size} Selected Song(s)?"
+                        },
+                        color = palette.textPrimary,
+                        fontWeight = FontWeight.Bold
+                    )
+                },
+                text = {
+                    Text(
+                        text = if (inPlaylist) {
+                            "Choose whether to only remove these ${selectedTracks.size} song(s) from this playlist (audio files stay safe on your device), or remove them from Aura Player's library."
+                        } else {
+                            "This removes the ${selectedTracks.size} selected song(s) from Aura Player's library. Your original audio files on device storage will be kept safe. To permanently delete an individual file from storage, use its three-dot menu → Delete Song."
+                        },
+                        color = palette.textSecondary,
+                        fontSize = 13.sp,
+                        lineHeight = 19.sp
+                    )
+                },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            showBulkDeleteConfirm = false
+                            val targets = selectedTracks
+                            val plId = groupFilter?.takeIf { it.kind == "playlist" }?.value
+                            isSelectionMode = false
+                            selectedTrackIds = emptySet()
+                            scope.launch {
+                                if (plId != null) {
+                                    targets.forEach { repository.removeTrackFromPlaylist(plId, it.id) }
+                                    showToast("Removed ${targets.size} song(s) from playlist (files kept)")
+                                } else {
+                                    targets.forEach {
+                                        player.removeTrackFromQueue(it.id)
+                                        repository.deleteMedia(it.id)
+                                    }
+                                    showToast("Removed ${targets.size} song(s) from library (files kept on device)")
+                                }
+                            }
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = RoseNeon, contentColor = Color.White)
+                    ) {
+                        Text(
+                            text = if (inPlaylist) "Remove from Playlist" else "Remove from Library",
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showBulkDeleteConfirm = false }) {
+                        Text("Cancel", color = palette.textSecondary)
                     }
                 }
             )

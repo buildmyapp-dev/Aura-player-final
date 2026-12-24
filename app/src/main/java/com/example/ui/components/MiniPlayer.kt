@@ -84,42 +84,76 @@ fun MiniPlayer(
     val displayedProgress = if (isScrubbing) scrubFraction else liveProgressFraction
     val displayedTimeSec = if (isScrubbing) scrubFraction * safeDuration else state.currentTime
 
-    val shape = RoundedCornerShape(20.dp)
+    val shape = RoundedCornerShape(18.dp)
+    val glowPrimary = palette.miniPlayerBorder
+    val glowSecondary = palette.secondaryAccent
+    val baseGlassAlpha = if (palette.isLight) 0.96f else if (palette.isGlass) 0.80f else 0.94f
+
+    val bgBrush = if (palette.isLight) {
+        Brush.horizontalGradient(
+            listOf(
+                palette.miniPlayerBg.copy(alpha = 0.98f),
+                palette.surfaceElevated.copy(alpha = 0.98f),
+                glowPrimary.copy(alpha = 0.08f)
+            )
+        )
+    } else {
+        Brush.horizontalGradient(
+            listOf(
+                palette.miniPlayerBg.copy(alpha = baseGlassAlpha),
+                palette.surfaceElevated.copy(alpha = (baseGlassAlpha + 0.06f).coerceAtMost(0.98f)),
+                glowPrimary.copy(alpha = if (palette.isGlass) 0.24f else 0.18f)
+            )
+        )
+    }
+
+    val borderBrush = Brush.linearGradient(
+        colors = listOf(
+            glowPrimary.copy(alpha = if (palette.isLight) 0.72f else 0.92f),
+            glowSecondary.copy(alpha = if (palette.isLight) 0.50f else 0.74f),
+            glowPrimary.copy(alpha = if (palette.isLight) 0.62f else 0.84f)
+        )
+    )
 
     Box(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 10.dp, vertical = 4.dp)
             .shadow(
-                elevation = if (palette.isLight) 4.dp else 10.dp,
+                elevation = if (palette.isLight) 7.dp else 14.dp,
                 shape = shape,
-                ambientColor = palette.primaryAccent.copy(alpha = 0.24f),
-                spotColor = palette.secondaryAccent.copy(alpha = 0.24f)
+                ambientColor = glowPrimary.copy(alpha = if (palette.isLight) 0.22f else 0.42f),
+                spotColor = glowSecondary.copy(alpha = if (palette.isLight) 0.20f else 0.38f)
             )
             .clip(shape)
-            .background(
-                Brush.horizontalGradient(
-                    if (palette.isLight) {
-                        listOf(
-                            palette.surface.copy(alpha = 0.99f),
-                            palette.surfaceElevated.copy(alpha = 0.99f)
-                        )
-                    } else {
-                        listOf(
-                            palette.surfaceElevated.copy(alpha = 0.97f),
-                            palette.surface.copy(alpha = 0.96f),
-                            palette.primaryAccent.copy(alpha = 0.16f)
-                        )
-                    }
-                )
+            .background(bgBrush)
+            .border(
+                width = if (palette.isLight) 1.25.dp else 1.4.dp,
+                brush = borderBrush,
+                shape = shape
             )
-            .border(1.dp, palette.primaryAccent.copy(alpha = if (palette.isLight) 0.38f else 0.48f), shape)
             .testTag("mini_player_bar")
     ) {
+        // Subtle top glass specular highlight line (keeps text crisp and legible)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(
+                            glowPrimary.copy(alpha = 0f),
+                            (if (palette.isLight) palette.surface else glowPrimary).copy(alpha = if (palette.isLight) 0.9f else 0.55f),
+                            glowSecondary.copy(alpha = 0f)
+                        )
+                    )
+                )
+        )
+
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 10.dp, end = 8.dp, top = 8.dp, bottom = 7.dp)
+                .padding(start = 10.dp, end = 8.dp, top = 8.dp, bottom = 6.dp)
         ) {
             // Top Row: Album Artwork + Title/Artist (tap opens full player) + Prev / Play-Pause / Next
             Row(
@@ -131,23 +165,25 @@ fun MiniPlayer(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(11.dp))
                         .clickable { player.setFullPlayerOpen(true) }
-                        .padding(end = 4.dp)
+                        .padding(end = 6.dp)
                 ) {
                     SongArtworkImage(
                         uri = track.uri,
                         contentDescription = "Album artwork for ${track.name}",
                         accentColor = palette.primaryAccent,
-                        targetSizePx = 256,
-                        fallbackIconSize = 22.dp,
+                        targetSizePx = 192,
+                        fallbackIconSize = 20.dp,
                         modifier = Modifier
-                            .size(44.dp)
-                            .clip(RoundedCornerShape(12.dp))
+                            .size(42.dp)
+                            .clip(RoundedCornerShape(11.dp))
                             .border(
-                                1.2.dp,
-                                palette.primaryAccent.copy(alpha = 0.55f),
-                                RoundedCornerShape(12.dp)
+                                width = 1.2.dp,
+                                brush = Brush.linearGradient(
+                                    listOf(palette.primaryAccent.copy(alpha = 0.85f), palette.secondaryAccent.copy(alpha = 0.65f))
+                                ),
+                                shape = RoundedCornerShape(11.dp)
                             )
                     )
 
@@ -157,11 +193,12 @@ fun MiniPlayer(
                         Text(
                             text = track.name,
                             color = palette.textPrimary,
-                            fontSize = 13.5.sp,
+                            fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
+                        Spacer(modifier = Modifier.height(1.dp))
                         Text(
                             text = if (track.type == "video") {
                                 "Video Audio • ${track.folder}"
@@ -169,43 +206,53 @@ fun MiniPlayer(
                                 track.artist?.takeIf { it.isNotBlank() } ?: "Unknown Artist"
                             },
                             color = if (track.type == "video") palette.primaryAccent else palette.textSecondary,
-                            fontSize = 11.sp,
+                            fontSize = 10.5.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
 
-                // Controls: Previous | Play/Pause | Next
+                // Controls: Previous | Prominent Play/Pause | Next
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(0.dp)
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     IconButton(
                         onClick = { player.prevTrack() },
                         modifier = Modifier
-                            .size(38.dp)
+                            .size(36.dp)
                             .testTag("mini_player_prev_button")
                     ) {
                         Icon(
                             imageVector = Icons.Default.SkipPrevious,
                             contentDescription = "Previous song",
-                            tint = palette.textPrimary,
-                            modifier = Modifier.size(23.dp)
+                            tint = palette.iconColor,
+                            modifier = Modifier.size(22.dp)
                         )
                     }
 
                     IconButton(
                         onClick = { player.togglePlay() },
                         modifier = Modifier
-                            .size(42.dp)
+                            .size(40.dp)
                             .testTag("mini_player_toggle_button")
                     ) {
                         Box(
                             modifier = Modifier
                                 .size(36.dp)
+                                .shadow(
+                                    elevation = if (palette.isLight) 3.dp else 8.dp,
+                                    shape = CircleShape,
+                                    ambientColor = palette.primaryAccent.copy(alpha = 0.5f),
+                                    spotColor = palette.secondaryAccent.copy(alpha = 0.5f)
+                                )
                                 .clip(CircleShape)
-                                .background(palette.primaryAccent),
+                                .background(
+                                    Brush.linearGradient(
+                                        listOf(palette.primaryAccent, palette.secondaryAccent)
+                                    )
+                                ),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
@@ -220,20 +267,20 @@ fun MiniPlayer(
                     IconButton(
                         onClick = { player.nextTrack() },
                         modifier = Modifier
-                            .size(38.dp)
+                            .size(36.dp)
                             .testTag("mini_player_next_button")
                     ) {
                         Icon(
                             imageVector = Icons.Default.SkipNext,
                             contentDescription = "Next song",
-                            tint = palette.textPrimary,
-                            modifier = Modifier.size(23.dp)
+                            tint = palette.iconColor,
+                            modifier = Modifier.size(22.dp)
                         )
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(5.dp))
+            Spacer(modifier = Modifier.height(4.dp))
 
             // Central Interactive Seekbar Row: Current Time | Prominent Draggable Timeline | Total Duration
             Row(
@@ -246,7 +293,7 @@ fun MiniPlayer(
                 Text(
                     text = formatMediaDuration(displayedTimeSec.toLong().coerceAtLeast(0L)),
                     color = if (isScrubbing) palette.primaryAccent else palette.textSecondary,
-                    fontSize = 10.sp,
+                    fontSize = 9.5.sp,
                     fontFamily = FontFamily.Monospace,
                     fontWeight = if (isScrubbing) FontWeight.Bold else FontWeight.Medium,
                     modifier = Modifier
@@ -255,13 +302,13 @@ fun MiniPlayer(
                 )
 
                 val thumbSize = if (isScrubbing) 14.dp else 11.dp
-                val trackHeight = if (isScrubbing) 5.5.dp else 4.dp
+                val trackHeight = if (isScrubbing) 5.dp else 3.8.dp
                 val density = LocalDensity.current
 
                 BoxWithConstraints(
                     modifier = Modifier
                         .weight(1f)
-                        .height(22.dp)
+                        .height(24.dp)
                         .pointerInput(track.id, safeDuration) {
                             detectTapGestures { offset ->
                                 if (safeDuration > 0f && size.width > 0) {
@@ -309,7 +356,7 @@ fun MiniPlayer(
                             .fillMaxWidth()
                             .height(trackHeight)
                             .clip(RoundedCornerShape(percent = 50))
-                            .background(palette.borderSubtle.copy(alpha = 0.72f))
+                            .background(palette.borderSubtle.copy(alpha = if (palette.isLight) 0.85f else 0.72f))
                     ) {
                         // Active Progress Track
                         Box(
@@ -325,7 +372,7 @@ fun MiniPlayer(
                         )
                     }
 
-                    // Draggable Thumb
+                    // Draggable Thumb with glowing ring
                     Box(
                         modifier = Modifier
                             .offset { IntOffset(x = thumbOffsetX, y = 0) }
@@ -339,7 +386,7 @@ fun MiniPlayer(
                 Text(
                     text = formatMediaDuration(safeDuration.toLong().coerceAtLeast(0L)),
                     color = palette.textSecondary,
-                    fontSize = 10.sp,
+                    fontSize = 9.5.sp,
                     fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.Medium,
                     modifier = Modifier.testTag("mini_player_total_time")

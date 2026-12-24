@@ -533,6 +533,7 @@ class AuraBackupManager(
                                     customerType = o.optString("customerType", HisabCustomerEntity.TYPE_CUSTOMER),
                                     category = o.optString("category", "General"),
                                     openingBalancePaise = o.optLong("openingBalancePaise", 0L),
+                                    referenceCode = o.optString("referenceCode", existingMatch?.referenceCode ?: ""),
                                     createdAt = o.optLong("createdAt", System.currentTimeMillis()),
                                     updatedAt = o.optLong("updatedAt", System.currentTimeMillis())
                                 )
@@ -617,7 +618,8 @@ class AuraBackupManager(
                                     message = o.optString("message", ""),
                                     scheduledAt = o.optLong("scheduledAt", System.currentTimeMillis()),
                                     isCompleted = o.optBoolean("isCompleted", false),
-                                    createdAt = o.optLong("createdAt", System.currentTimeMillis())
+                                    createdAt = o.optLong("createdAt", System.currentTimeMillis()),
+                                    referenceCode = o.optString("referenceCode", "")
                                 )
                             )
                             remindersRestored++
@@ -765,6 +767,7 @@ class AuraBackupManager(
                     put("customerType", c.customerType)
                     put("category", c.category)
                     put("openingBalancePaise", c.openingBalancePaise)
+                    put("referenceCode", c.referenceCode)
                     put("createdAt", c.createdAt)
                     put("updatedAt", c.updatedAt)
                 })
@@ -797,6 +800,7 @@ class AuraBackupManager(
                     put("scheduledAt", r.scheduledAt)
                     put("isCompleted", r.isCompleted)
                     put("createdAt", r.createdAt)
+                    put("referenceCode", r.referenceCode)
                 })
             }
         }

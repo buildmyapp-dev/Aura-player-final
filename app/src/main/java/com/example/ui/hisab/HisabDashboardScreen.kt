@@ -167,7 +167,8 @@ fun HisabDashboardScreen(
             val matchQuery = q.isEmpty() ||
                 s.customer.name.contains(q, ignoreCase = true) ||
                 s.customer.phone.contains(q, ignoreCase = true) ||
-                s.customer.category.contains(q, ignoreCase = true)
+                s.customer.category.contains(q, ignoreCase = true) ||
+                s.customer.referenceCode.contains(q, ignoreCase = true)
             val matchFilter = when (filterMode) {
                 "customer" -> s.customer.customerType == HisabCustomerEntity.TYPE_CUSTOMER
                 "supplier" -> s.customer.customerType == HisabCustomerEntity.TYPE_SUPPLIER
@@ -197,6 +198,7 @@ fun HisabDashboardScreen(
             val matchQuery = q.isEmpty() ||
                 (cust?.name?.contains(q, ignoreCase = true) == true) ||
                 (cust?.phone?.contains(q, ignoreCase = true) == true) ||
+                (cust?.referenceCode?.contains(q, ignoreCase = true) == true) ||
                 tx.description.contains(q, ignoreCase = true) ||
                 typeLabel.contains(q, ignoreCase = true)
             val matchFilter = when (filterMode) {
@@ -521,7 +523,12 @@ fun HisabDashboardScreen(
                                                 overflow = TextOverflow.Ellipsis
                                             )
                                             Text(
-                                                text = "${customer.phone} • ${customer.category}",
+                                                text = buildString {
+                                                    append("${customer.phone} • ${customer.category}")
+                                                    if (customer.referenceCode.isNotBlank()) {
+                                                        append(" • Ref: ${customer.referenceCode}")
+                                                    }
+                                                },
                                                 color = palette.textSecondary,
                                                 fontSize = 11.sp,
                                                 maxLines = 1,

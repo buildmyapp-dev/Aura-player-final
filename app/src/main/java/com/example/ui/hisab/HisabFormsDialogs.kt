@@ -76,6 +76,7 @@ import kotlinx.coroutines.launch
 import java.util.Calendar
 import java.util.UUID
 import kotlin.math.abs
+import com.example.ui.theme.LocalAuraPalette
 
 @Composable
 fun AddEditCustomerDialog(
@@ -84,11 +85,13 @@ fun AddEditCustomerDialog(
     onSaved: (HisabCustomerEntity) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val palette = LocalAuraPalette.current
     val scope = rememberCoroutineScope()
     var name by remember { mutableStateOf(existingCustomer?.name ?: "") }
     var phone by remember { mutableStateOf(existingCustomer?.phone ?: "") }
     var address by remember { mutableStateOf(existingCustomer?.address ?: "") }
     var notes by remember { mutableStateOf(existingCustomer?.notes ?: "") }
+    var referenceCode by remember { mutableStateOf(existingCustomer?.referenceCode ?: "") }
     var customerType by remember {
         mutableStateOf(existingCustomer?.customerType ?: HisabCustomerEntity.TYPE_CUSTOMER)
     }
@@ -110,11 +113,11 @@ fun AddEditCustomerDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = SurfaceElevated,
+        containerColor = palette.surfaceElevated,
         title = {
             Text(
                 text = if (existingCustomer == null) "Add New Customer" else "Edit Customer",
-                color = TextPrimary,
+                color = palette.textPrimary,
                 fontWeight = FontWeight.Bold
             )
         },
@@ -137,8 +140,8 @@ fun AddEditCustomerDialog(
                         val selected = customerType == typeVal
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = if (selected) CyanNeon.copy(alpha = 0.2f) else SurfaceDark,
-                            border = BorderStroke(1.dp, if (selected) CyanNeon else BorderSubtle),
+                            color = if (selected) CyanNeon.copy(alpha = 0.2f) else palette.surface,
+                            border = BorderStroke(1.dp, if (selected) CyanNeon else palette.borderSubtle),
                             modifier = Modifier
                                 .weight(1f)
                                 .clip(RoundedCornerShape(12.dp))
@@ -146,7 +149,7 @@ fun AddEditCustomerDialog(
                         ) {
                             Text(
                                 text = label,
-                                color = if (selected) CyanNeon else TextSecondary,
+                                color = if (selected) CyanNeon else palette.textSecondary,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.padding(vertical = 10.dp, horizontal = 12.dp)
@@ -173,7 +176,7 @@ fun AddEditCustomerDialog(
                 )
 
                 // Category Chips
-                Text("Category", color = TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                Text("Category", color = palette.textSecondary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -184,15 +187,15 @@ fun AddEditCustomerDialog(
                         val selected = category.equals(cat, ignoreCase = true)
                         Surface(
                             shape = RoundedCornerShape(10.dp),
-                            color = if (selected) VioletNeon.copy(alpha = 0.22f) else SurfaceDark,
-                            border = BorderStroke(1.dp, if (selected) VioletNeon else BorderSubtle),
+                            color = if (selected) VioletNeon.copy(alpha = 0.22f) else palette.surface,
+                            border = BorderStroke(1.dp, if (selected) VioletNeon else palette.borderSubtle),
                             modifier = Modifier
                                 .clip(RoundedCornerShape(10.dp))
                                 .clickable { category = cat }
                         ) {
                             Text(
                                 text = cat,
-                                color = if (selected) VioletNeon else TextSecondary,
+                                color = if (selected) VioletNeon else palette.textSecondary,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
@@ -217,8 +220,8 @@ fun AddEditCustomerDialog(
                     ) {
                         Surface(
                             shape = RoundedCornerShape(10.dp),
-                            color = if (openingIsReceivable) EmeraldNeon.copy(alpha = 0.2f) else SurfaceDark,
-                            border = BorderStroke(1.dp, if (openingIsReceivable) EmeraldNeon else BorderSubtle),
+                            color = if (openingIsReceivable) EmeraldNeon.copy(alpha = 0.2f) else palette.surface,
+                            border = BorderStroke(1.dp, if (openingIsReceivable) EmeraldNeon else palette.borderSubtle),
                             modifier = Modifier
                                 .weight(1f)
                                 .clip(RoundedCornerShape(10.dp))
@@ -226,7 +229,7 @@ fun AddEditCustomerDialog(
                         ) {
                             Text(
                                 text = "Receivable (लेने हैं)",
-                                color = if (openingIsReceivable) EmeraldNeon else TextSecondary,
+                                color = if (openingIsReceivable) EmeraldNeon else palette.textSecondary,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.padding(8.dp)
@@ -234,8 +237,8 @@ fun AddEditCustomerDialog(
                         }
                         Surface(
                             shape = RoundedCornerShape(10.dp),
-                            color = if (!openingIsReceivable) RoseNeon.copy(alpha = 0.2f) else SurfaceDark,
-                            border = BorderStroke(1.dp, if (!openingIsReceivable) RoseNeon else BorderSubtle),
+                            color = if (!openingIsReceivable) RoseNeon.copy(alpha = 0.2f) else palette.surface,
+                            border = BorderStroke(1.dp, if (!openingIsReceivable) RoseNeon else palette.borderSubtle),
                             modifier = Modifier
                                 .weight(1f)
                                 .clip(RoundedCornerShape(10.dp))
@@ -243,7 +246,7 @@ fun AddEditCustomerDialog(
                         ) {
                             Text(
                                 text = "Payable (देने हैं)",
-                                color = if (!openingIsReceivable) RoseNeon else TextSecondary,
+                                color = if (!openingIsReceivable) RoseNeon else palette.textSecondary,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.padding(8.dp)
@@ -267,6 +270,27 @@ fun AddEditCustomerDialog(
                     placeholder = "Additional party notes",
                     testTag = "hisab_customer_notes_input"
                 )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Box(modifier = Modifier.weight(1f)) {
+                        HisabTextField(
+                            value = referenceCode,
+                            onValueChange = { referenceCode = it },
+                            label = "Keyword / Reference Code (Optional)",
+                            placeholder = "e.g. RAHUL-2026-01",
+                            testTag = "hisab_customer_reference_code_input"
+                        )
+                    }
+                    if (referenceCode.isNotEmpty()) {
+                        TextButton(onClick = { referenceCode = "" }) {
+                            Text("Clear", color = RoseNeon, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
 
                 errorMsg?.let { msg ->
                     Text(text = msg, color = RoseNeon, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
@@ -313,6 +337,7 @@ fun AddEditCustomerDialog(
                                 customerType = customerType,
                                 category = category.trim().ifEmpty { "General" },
                                 openingBalancePaise = openingPaise,
+                                referenceCode = referenceCode.trim(),
                                 updatedAt = now
                             )
                         } else {
@@ -326,6 +351,7 @@ fun AddEditCustomerDialog(
                                 customerType = customerType,
                                 category = category.trim().ifEmpty { "General" },
                                 openingBalancePaise = openingPaise,
+                                referenceCode = referenceCode.trim(),
                                 createdAt = now,
                                 updatedAt = now
                             )
@@ -342,7 +368,7 @@ fun AddEditCustomerDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel", color = TextSecondary)
+                Text("Cancel", color = palette.textSecondary)
             }
         }
     )
@@ -357,6 +383,7 @@ fun AddEditTransactionDialog(
     onSaved: (HisabTransactionEntity) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val palette = LocalAuraPalette.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -405,12 +432,12 @@ fun AddEditTransactionDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = SurfaceElevated,
+        containerColor = palette.surfaceElevated,
         title = {
             Column {
                 Text(
                     text = if (existingTransaction == null) "New Entry" else "Edit Entry",
-                    color = TextPrimary,
+                    color = palette.textPrimary,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
@@ -433,8 +460,8 @@ fun AddEditTransactionDialog(
                     val isReceived = txType == HisabTransactionEntity.TYPE_RECEIVED
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = if (isReceived) EmeraldNeon.copy(alpha = 0.22f) else SurfaceDark,
-                        border = BorderStroke(1.2.dp, if (isReceived) EmeraldNeon else BorderSubtle),
+                        color = if (isReceived) EmeraldNeon.copy(alpha = 0.22f) else palette.surface,
+                        border = BorderStroke(1.2.dp, if (isReceived) EmeraldNeon else palette.borderSubtle),
                         modifier = Modifier
                             .weight(1f)
                             .clip(RoundedCornerShape(12.dp))
@@ -447,19 +474,19 @@ fun AddEditTransactionDialog(
                         ) {
                             Text(
                                 text = "Received",
-                                color = if (isReceived) EmeraldNeon else TextSecondary,
+                                color = if (isReceived) EmeraldNeon else palette.textSecondary,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 13.sp
                             )
-                            Text("पैसे मिले", color = TextTertiary, fontSize = 10.sp)
+                            Text("पैसे मिले", color = palette.textTertiary, fontSize = 10.sp)
                         }
                     }
 
                     val isGiven = txType == HisabTransactionEntity.TYPE_GIVEN
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = if (isGiven) RoseNeon.copy(alpha = 0.22f) else SurfaceDark,
-                        border = BorderStroke(1.2.dp, if (isGiven) RoseNeon else BorderSubtle),
+                        color = if (isGiven) RoseNeon.copy(alpha = 0.22f) else palette.surface,
+                        border = BorderStroke(1.2.dp, if (isGiven) RoseNeon else palette.borderSubtle),
                         modifier = Modifier
                             .weight(1f)
                             .clip(RoundedCornerShape(12.dp))
@@ -472,11 +499,11 @@ fun AddEditTransactionDialog(
                         ) {
                             Text(
                                 text = "Given",
-                                color = if (isGiven) RoseNeon else TextSecondary,
+                                color = if (isGiven) RoseNeon else palette.textSecondary,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 13.sp
                             )
-                            Text("पैसे दिए / उधार", color = TextTertiary, fontSize = 10.sp)
+                            Text("पैसे दिए / उधार", color = palette.textTertiary, fontSize = 10.sp)
                         }
                     }
                 }
@@ -499,15 +526,15 @@ fun AddEditTransactionDialog(
                         val accent = if (HisabTransactionEntity.isReceivableIncrease(typeKey)) RoseNeon else EmeraldNeon
                         Surface(
                             shape = RoundedCornerShape(10.dp),
-                            color = if (selected) accent.copy(alpha = 0.22f) else SurfaceDark,
-                            border = BorderStroke(1.dp, if (selected) accent else BorderSubtle),
+                            color = if (selected) accent.copy(alpha = 0.22f) else palette.surface,
+                            border = BorderStroke(1.dp, if (selected) accent else palette.borderSubtle),
                             modifier = Modifier
                                 .clip(RoundedCornerShape(10.dp))
                                 .clickable { txType = typeKey }
                         ) {
                             Text(
                                 text = chipLabel,
-                                color = if (selected) accent else TextSecondary,
+                                color = if (selected) accent else palette.textSecondary,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
@@ -536,8 +563,8 @@ fun AddEditTransactionDialog(
                 // Auto-filled Local Date & Time with Edit Option
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = SurfaceDark,
-                    border = BorderStroke(1.dp, BorderSubtle),
+                    color = palette.surface,
+                    border = BorderStroke(1.dp, palette.borderSubtle),
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
@@ -555,10 +582,10 @@ fun AddEditTransactionDialog(
                             Icon(Icons.Default.CalendarMonth, null, tint = CyanNeon, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(8.dp))
                             Column {
-                                Text("Date & Time (Device Local)", color = TextTertiary, fontSize = 10.sp)
+                                Text("Date & Time (Device Local)", color = palette.textTertiary, fontSize = 10.sp)
                                 Text(
                                     text = HisabLedgerCalculator.formatDateTime(timestampMs),
-                                    color = TextPrimary,
+                                    color = palette.textPrimary,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold
                                 )
@@ -618,7 +645,7 @@ fun AddEditTransactionDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel", color = TextSecondary)
+                Text("Cancel", color = palette.textSecondary)
             }
         }
     )
@@ -636,16 +663,17 @@ fun PostTransactionActionDialog(
     onGeneratePdf: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val palette = LocalAuraPalette.current
     val typeText = if (transaction.type == HisabTransactionEntity.TYPE_RECEIVED) "Received" else "Given"
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = SurfaceElevated,
+        containerColor = palette.surfaceElevated,
         title = {
             Column {
                 Text("Entry Saved Successfully", color = EmeraldNeon, fontWeight = FontWeight.Bold)
                 Text(
                     text = "$typeText ${HisabLedgerCalculator.formatRupees(transaction.amountPaise)} • ${customer.name}",
-                    color = TextSecondary,
+                    color = palette.textSecondary,
                     fontSize = 12.sp
                 )
             }
@@ -654,7 +682,7 @@ fun PostTransactionActionDialog(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     text = "Updated Balance: ${HisabLedgerCalculator.formatRupees(abs(updatedBalancePaise))} (${HisabLedgerCalculator.balanceStatusLabel(updatedBalancePaise)})",
-                    color = TextPrimary,
+                    color = palette.textPrimary,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -681,19 +709,34 @@ fun WhatsAppSmsReminderDialog(
     onScheduleLocalAlert: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val palette = LocalAuraPalette.current
     val context = LocalContext.current
     var lang by remember { mutableStateOf(defaultLang) }
     var message by remember(customer.id, netBalancePaise, lang) {
-        mutableStateOf(HisabLedgerCalculator.buildReminderMessage(customer.name, netBalancePaise, lang))
+        mutableStateOf(
+            HisabLedgerCalculator.buildReminderMessage(
+                customerName = customer.name,
+                balancePaise = netBalancePaise,
+                language = lang,
+                referenceCode = customer.referenceCode
+            )
+        )
     }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = SurfaceElevated,
+        containerColor = palette.surfaceElevated,
         title = {
             Column {
-                Text("Send Payment Reminder", color = TextPrimary, fontWeight = FontWeight.Bold)
-                Text("${customer.name} • ${customer.phone}", color = CyanBright, fontSize = 12.sp)
+                Text("Send Payment Reminder", color = palette.textPrimary, fontWeight = FontWeight.Bold)
+                Text(
+                    text = buildString {
+                        append("${customer.name} • ${customer.phone}")
+                        if (customer.referenceCode.isNotBlank()) append(" • Ref: ${customer.referenceCode}")
+                    },
+                    color = CyanBright,
+                    fontSize = 12.sp
+                )
             }
         },
         text = {
@@ -703,19 +746,24 @@ fun WhatsAppSmsReminderDialog(
                         val selected = lang == code
                         Surface(
                             shape = RoundedCornerShape(10.dp),
-                            color = if (selected) CyanNeon.copy(alpha = 0.2f) else SurfaceDark,
-                            border = BorderStroke(1.dp, if (selected) CyanNeon else BorderSubtle),
+                            color = if (selected) CyanNeon.copy(alpha = 0.2f) else palette.surface,
+                            border = BorderStroke(1.dp, if (selected) CyanNeon else palette.borderSubtle),
                             modifier = Modifier
                                 .weight(1f)
                                 .clip(RoundedCornerShape(10.dp))
                                 .clickable {
                                     lang = code
-                                    message = HisabLedgerCalculator.buildReminderMessage(customer.name, netBalancePaise, code)
+                                    message = HisabLedgerCalculator.buildReminderMessage(
+                                        customerName = customer.name,
+                                        balancePaise = netBalancePaise,
+                                        language = code,
+                                        referenceCode = customer.referenceCode
+                                    )
                                 }
                         ) {
                             Text(
                                 text = label,
-                                color = if (selected) CyanNeon else TextSecondary,
+                                color = if (selected) CyanNeon else palette.textSecondary,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.padding(vertical = 8.dp, horizontal = 10.dp)
@@ -733,18 +781,18 @@ fun WhatsAppSmsReminderDialog(
                     shape = RoundedCornerShape(12.dp),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = CyanNeon,
-                        unfocusedBorderColor = BorderSubtle,
-                        focusedContainerColor = SurfaceDark,
-                        unfocusedContainerColor = SurfaceDark,
-                        focusedTextColor = TextPrimary,
-                        unfocusedTextColor = TextPrimary
+                        unfocusedBorderColor = palette.borderSubtle,
+                        focusedContainerColor = palette.surface,
+                        unfocusedContainerColor = palette.surface,
+                        focusedTextColor = palette.textPrimary,
+                        unfocusedTextColor = palette.textPrimary
                     ),
                     modifier = Modifier.fillMaxWidth()
                 )
 
                 Text(
                     text = "WhatsApp & SMS open your official messaging app so you confirm before sending. Standard carrier SMS charges may apply for SMS.",
-                    color = TextTertiary,
+                    color = palette.textTertiary,
                     fontSize = 10.sp,
                     lineHeight = 14.sp
                 )
@@ -777,7 +825,7 @@ fun WhatsAppSmsReminderDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Close", color = TextSecondary)
+                Text("Close", color = palette.textSecondary)
             }
         }
     )
@@ -791,6 +839,7 @@ fun ScheduleReminderDialog(
     onConfirmSchedule: (HisabReminderEntity) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val palette = LocalAuraPalette.current
     val context = LocalContext.current
     var message by remember { mutableStateOf(initialMessage) }
     var scheduledAt by remember { mutableLongStateOf(System.currentTimeMillis() + 60L * 60L * 1000L) }
@@ -823,11 +872,11 @@ fun ScheduleReminderDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = SurfaceElevated,
-        title = { Text("Schedule Payment Reminder", color = TextPrimary, fontWeight = FontWeight.Bold) },
+        containerColor = palette.surfaceElevated,
+        title = { Text("Schedule Payment Reminder", color = palette.textPrimary, fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Quick Presets", color = TextSecondary, fontSize = 11.sp)
+                Text("Quick Presets", color = palette.textSecondary, fontSize = 11.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf(
                         "1 Hour" to (System.currentTimeMillis() + 60L * 60L * 1000L),
@@ -847,8 +896,8 @@ fun ScheduleReminderDialog(
 
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = SurfaceDark,
-                    border = BorderStroke(1.dp, BorderSubtle),
+                    color = palette.surface,
+                    border = BorderStroke(1.dp, palette.borderSubtle),
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
@@ -860,10 +909,10 @@ fun ScheduleReminderDialog(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column {
-                            Text("Alert Time", color = TextTertiary, fontSize = 10.sp)
+                            Text("Alert Time", color = palette.textTertiary, fontSize = 10.sp)
                             Text(
                                 text = HisabLedgerCalculator.formatDateTime(scheduledAt),
-                                color = TextPrimary,
+                                color = palette.textPrimary,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -892,7 +941,8 @@ fun ScheduleReminderDialog(
                         message = message.trim().ifEmpty { "Payment follow-up for ${customer.name}" },
                         scheduledAt = scheduledAt,
                         isCompleted = false,
-                        createdAt = System.currentTimeMillis()
+                        createdAt = System.currentTimeMillis(),
+                        referenceCode = customer.referenceCode
                     )
                     onConfirmSchedule(reminder)
                 },
@@ -903,7 +953,7 @@ fun ScheduleReminderDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel", color = TextSecondary)
+                Text("Cancel", color = palette.textSecondary)
             }
         }
     )
@@ -916,6 +966,7 @@ private fun ActionSheetButton(
     accent: Color,
     onClick: () -> Unit
 ) {
+    val palette = LocalAuraPalette.current
     Surface(
         shape = RoundedCornerShape(12.dp),
         color = accent.copy(alpha = 0.14f),
@@ -933,7 +984,7 @@ private fun ActionSheetButton(
         ) {
             Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
             Spacer(modifier = Modifier.width(10.dp))
-            Text(label, color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Text(label, color = palette.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
         }
     }
 }
@@ -947,21 +998,22 @@ private fun HisabTextField(
     keyboardType: KeyboardType = KeyboardType.Text,
     testTag: String
 ) {
+    val palette = LocalAuraPalette.current
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
         label = { Text(label, fontSize = 12.sp) },
-        placeholder = { Text(placeholder, color = TextTertiary, fontSize = 12.sp) },
+        placeholder = { Text(placeholder, color = palette.textTertiary, fontSize = 12.sp) },
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
         shape = RoundedCornerShape(12.dp),
         colors = OutlinedTextFieldDefaults.colors(
             focusedBorderColor = CyanNeon,
-            unfocusedBorderColor = BorderSubtle,
-            focusedContainerColor = SurfaceDark,
-            unfocusedContainerColor = SurfaceDark,
-            focusedTextColor = TextPrimary,
-            unfocusedTextColor = TextPrimary,
+            unfocusedBorderColor = palette.borderSubtle,
+            focusedContainerColor = palette.surface,
+            unfocusedContainerColor = palette.surface,
+            focusedTextColor = palette.textPrimary,
+            unfocusedTextColor = palette.textPrimary,
             cursorColor = CyanNeon
         ),
         modifier = Modifier

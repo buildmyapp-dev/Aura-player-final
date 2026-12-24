@@ -1,5 +1,8 @@
 package com.example.ui.notebook
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
@@ -28,6 +31,7 @@ import androidx.compose.material.icons.automirrored.filled.Notes
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
@@ -42,6 +46,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
@@ -63,6 +68,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -84,6 +90,7 @@ import com.example.ui.theme.BorderSubtle
 import com.example.ui.theme.CyanBright
 import com.example.ui.theme.CyanNeon
 import com.example.ui.theme.EmeraldNeon
+import com.example.ui.theme.LocalAuraPalette
 import com.example.ui.theme.ObsidianBg
 import com.example.ui.theme.RoseNeon
 import com.example.ui.theme.SurfaceDark
@@ -95,6 +102,17 @@ import com.example.ui.theme.VioletNeon
 import com.example.util.formatShortDate
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+
+/**
+ * Copies the complete note text to the system clipboard preserving exact newlines,
+ * paragraph spacing, Hindi, English, Urdu, emojis, and special characters.
+ */
+private fun copyNoteTextToClipboard(context: Context, title: String, content: String) {
+    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
+    val clip = ClipData.newPlainText(title.ifBlank { "Aura Note" }, content)
+    clipboard.setPrimaryClip(clip)
+    Toast.makeText(context, "Note text copied", Toast.LENGTH_SHORT).show()
+}
 
 @Composable
 fun NotebookScreen(
@@ -108,6 +126,7 @@ fun NotebookScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val palette = LocalAuraPalette.current
     var searchQuery by remember { mutableStateOf("") }
     var noteToDelete by remember { mutableStateOf<NoteItem?>(null) }
     var recoverableDraft by remember { mutableStateOf(preferences.loadNoteDraft()) }
@@ -148,7 +167,7 @@ fun NotebookScreen(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
                     placeholder = {
-                        Text("Search notes by title or text...", color = TextTertiary, fontSize = 13.sp)
+                        Text("Search notes by title or text...", color = palette.textTertiary, fontSize = 13.sp)
                     },
                     leadingIcon = {
                         Icon(Icons.Default.Search, contentDescription = "Search notes", tint = CyanNeon)
@@ -156,19 +175,19 @@ fun NotebookScreen(
                     trailingIcon = {
                         if (searchQuery.isNotEmpty()) {
                             IconButton(onClick = { searchQuery = "" }) {
-                                Icon(Icons.Default.Close, contentDescription = "Clear search", tint = TextSecondary)
+                                Icon(Icons.Default.Close, contentDescription = "Clear search", tint = palette.textSecondary)
                             }
                         }
                     },
                     singleLine = true,
                     shape = RoundedCornerShape(16.dp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = SurfaceElevated.copy(alpha = 0.85f),
-                        unfocusedContainerColor = SurfaceDark.copy(alpha = 0.85f),
+                        focusedContainerColor = palette.surfaceElevated.copy(alpha = 0.85f),
+                        unfocusedContainerColor = palette.surface.copy(alpha = 0.85f),
                         focusedBorderColor = CyanNeon,
-                        unfocusedBorderColor = BorderSubtle,
-                        focusedTextColor = TextPrimary,
-                        unfocusedTextColor = TextPrimary,
+                        unfocusedBorderColor = palette.borderSubtle,
+                        focusedTextColor = palette.textPrimary,
+                        unfocusedTextColor = palette.textPrimary,
                         cursorColor = CyanNeon
                     ),
                     modifier = Modifier
@@ -178,8 +197,8 @@ fun NotebookScreen(
 
                 Surface(
                     shape = RoundedCornerShape(14.dp),
-                    color = SurfaceElevated.copy(alpha = 0.9f),
-                    border = BorderStroke(1.dp, BorderSubtle),
+                    color = palette.surfaceElevated.copy(alpha = 0.9f),
+                    border = BorderStroke(1.dp, palette.borderSubtle),
                     modifier = Modifier.size(52.dp)
                 ) {
                     IconButton(
@@ -234,13 +253,13 @@ fun NotebookScreen(
                             Column {
                                 Text(
                                     text = "Unsaved Draft Recovered",
-                                    color = TextPrimary,
+                                    color = palette.textPrimary,
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text(
                                     text = draft.title.ifBlank { draft.content.take(40) },
-                                    color = TextSecondary,
+                                    color = palette.textSecondary,
                                     fontSize = 11.sp,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -347,19 +366,27 @@ fun NotebookScreen(
                                         }
                                         Text(
                                             text = note.title.ifBlank { "Untitled Note" },
-                                            color = TextPrimary,
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 15.sp,
+                                            color = palette.primaryAccent,
+                                            fontFamily = FontFamily.Serif,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            fontSize = 16.sp,
+                                            lineHeight = 22.sp,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
                                     }
                                     Spacer(modifier = Modifier.height(6.dp))
+                                    HorizontalDivider(
+                                        color = palette.primaryAccent.copy(alpha = 0.2f),
+                                        thickness = 0.8.dp
+                                    )
+                                    Spacer(modifier = Modifier.height(7.dp))
                                     Text(
                                         text = previewText,
-                                        color = TextSecondary,
-                                        fontSize = 13.sp,
-                                        lineHeight = 18.sp,
+                                        color = palette.textPrimary.copy(alpha = 0.88f),
+                                        fontFamily = FontFamily.SansSerif,
+                                        fontSize = 14.sp,
+                                        lineHeight = 21.sp,
                                         maxLines = 3,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -371,7 +398,7 @@ fun NotebookScreen(
                                     ) {
                                         Text(
                                             text = "Edited ${formatShortDate(note.updatedAt)}",
-                                            color = TextTertiary,
+                                            color = palette.textTertiary,
                                             fontSize = 11.sp
                                         )
                                         AuraStatBadge(
@@ -391,24 +418,32 @@ fun NotebookScreen(
                                         Icon(
                                             imageVector = Icons.Default.MoreVert,
                                             contentDescription = "Note options",
-                                            tint = TextSecondary
+                                            tint = palette.textSecondary
                                         )
                                     }
                                     DropdownMenu(
                                         expanded = showMenu,
                                         onDismissRequest = { showMenu = false },
-                                        modifier = Modifier.background(SurfaceElevated)
+                                        modifier = Modifier.background(palette.surfaceElevated)
                                     ) {
                                         DropdownMenuItem(
-                                            text = { Text("Edit Note", color = TextPrimary) },
-                                            leadingIcon = { Icon(Icons.Default.Edit, null, tint = CyanNeon) },
+                                            text = { Text("Edit Note", color = palette.textPrimary) },
+                                            leadingIcon = { Icon(Icons.Default.Edit, null, tint = palette.primaryAccent) },
                                             onClick = {
                                                 showMenu = false
                                                 onOpenNote(note)
                                             }
                                         )
                                         DropdownMenuItem(
-                                            text = { Text("Share Note", color = TextPrimary) },
+                                            text = { Text("Copy Text", color = palette.textPrimary) },
+                                            leadingIcon = { Icon(Icons.Default.ContentCopy, null, tint = CyanNeon) },
+                                            onClick = {
+                                                showMenu = false
+                                                copyNoteTextToClipboard(context, note.title, note.content)
+                                            }
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text("Share Note", color = palette.textPrimary) },
                                             leadingIcon = { Icon(Icons.Default.Share, null, tint = EmeraldNeon) },
                                             onClick = {
                                                 showMenu = false
@@ -428,7 +463,7 @@ fun NotebookScreen(
                                             text = {
                                                 Text(
                                                     if (note.isPinned) "Unpin Note" else "Pin to Top",
-                                                    color = TextPrimary
+                                                    color = palette.textPrimary
                                                 )
                                             },
                                             leadingIcon = { Icon(Icons.Default.PushPin, null, tint = AmberNeon) },
@@ -480,12 +515,12 @@ fun NotebookScreen(
     noteToDelete?.let { target ->
         AlertDialog(
             onDismissRequest = { noteToDelete = null },
-            containerColor = SurfaceElevated,
-            title = { Text("Delete Note?", color = TextPrimary, fontWeight = FontWeight.Bold) },
+            containerColor = palette.surfaceElevated,
+            title = { Text("Delete Note?", color = palette.textPrimary, fontWeight = FontWeight.Bold) },
             text = {
                 Text(
                     "\"${target.title.ifBlank { "Untitled Note" }}\" will be permanently removed from your Notebook.",
-                    color = TextSecondary,
+                    color = palette.textSecondary,
                     fontSize = 13.sp
                 )
             },
@@ -503,7 +538,7 @@ fun NotebookScreen(
             },
             dismissButton = {
                 TextButton(onClick = { noteToDelete = null }) {
-                    Text("Cancel", color = TextSecondary)
+                    Text("Cancel", color = palette.textSecondary)
                 }
             }
         )
@@ -592,12 +627,13 @@ fun NoteEditorScreen(
         requestBack()
     }
 
+    val palette = LocalAuraPalette.current
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(
                 Brush.verticalGradient(
-                    listOf(ObsidianBg, Color(0xFF0A1120), ObsidianBg)
+                    listOf(palette.bgTop, palette.bgBottom, palette.bgTop)
                 )
             )
             .statusBarsPadding()
@@ -612,8 +648,8 @@ fun NoteEditorScreen(
             // Editor Top Bar
             Surface(
                 shape = RoundedCornerShape(16.dp),
-                color = SurfaceElevated.copy(alpha = 0.92f),
-                border = BorderStroke(1.dp, CyanNeon.copy(alpha = 0.28f)),
+                color = palette.surfaceElevated.copy(alpha = 0.96f),
+                border = BorderStroke(1.dp, palette.primaryAccent.copy(alpha = 0.35f)),
                 modifier = Modifier
                     .fillMaxWidth()
                     .registerCursorTraceTarget(id = "note_editor_header", cornerRadiusDp = 16.dp, priority = 0)
@@ -633,14 +669,14 @@ fun NoteEditorScreen(
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                                 contentDescription = "Back to Notebook",
-                                tint = TextPrimary
+                                tint = palette.textPrimary
                             )
                         }
                         Spacer(modifier = Modifier.width(4.dp))
                         Column {
                             Text(
                                 text = if (effectiveNoteId == null) "New Note" else "Edit Note",
-                                color = TextPrimary,
+                                color = palette.textPrimary,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 15.sp
                             )
@@ -650,13 +686,23 @@ fun NoteEditorScreen(
                                     existingNote != null -> "Edited ${formatShortDate(existingNote.updatedAt)}"
                                     else -> "Full-screen Notebook Editor"
                                 },
-                                color = if (hasUnsavedChanges) AmberNeon else TextSecondary,
+                                color = if (hasUnsavedChanges) AmberNeon else palette.textSecondary,
                                 fontSize = 11.sp
                             )
                         }
                     }
 
                     Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(
+                            onClick = { copyNoteTextToClipboard(context, title, content) },
+                            modifier = Modifier.testTag("note_editor_copy_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.ContentCopy,
+                                contentDescription = "Copy text",
+                                tint = palette.primaryAccent
+                            )
+                        }
                         IconButton(
                             onClick = {
                                 val text = buildString {
@@ -681,7 +727,7 @@ fun NoteEditorScreen(
                             Icon(
                                 imageVector = Icons.Default.PushPin,
                                 contentDescription = if (isPinned) "Unpin note" else "Pin note",
-                                tint = if (isPinned) AmberNeon else TextSecondary
+                                tint = if (isPinned) AmberNeon else palette.textSecondary
                             )
                         }
                         Spacer(modifier = Modifier.width(2.dp))
@@ -711,13 +757,13 @@ fun NoteEditorScreen(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // Clearly visible Title field
+            // High-Contrast Upgraded Title Field
             Text(
                 text = "TITLE",
-                color = CyanBright,
+                color = palette.primaryAccent,
                 fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.2.sp,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = 1.4.sp,
                 modifier = Modifier.padding(start = 4.dp, bottom = 6.dp)
             )
             OutlinedTextField(
@@ -726,25 +772,28 @@ fun NoteEditorScreen(
                 placeholder = {
                     Text(
                         "Enter note title (defaults to Untitled Note)...",
-                        color = TextTertiary,
-                        fontSize = 16.sp
+                        color = palette.textTertiary,
+                        fontFamily = FontFamily.Serif,
+                        fontSize = 18.sp
                     )
                 },
                 singleLine = true,
                 textStyle = TextStyle(
-                    color = TextPrimary,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold
+                    color = palette.primaryAccent,
+                    fontFamily = FontFamily.Serif,
+                    fontSize = 20.sp,
+                    lineHeight = 26.sp,
+                    fontWeight = FontWeight.ExtraBold
                 ),
                 shape = RoundedCornerShape(14.dp),
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = SurfaceElevated.copy(alpha = 0.92f),
-                    unfocusedContainerColor = SurfaceDark.copy(alpha = 0.92f),
-                    focusedBorderColor = CyanNeon,
-                    unfocusedBorderColor = CyanNeon.copy(alpha = 0.35f),
-                    focusedTextColor = TextPrimary,
-                    unfocusedTextColor = TextPrimary,
-                    cursorColor = CyanNeon
+                    focusedContainerColor = palette.surfaceElevated,
+                    unfocusedContainerColor = palette.surface,
+                    focusedBorderColor = palette.primaryAccent,
+                    unfocusedBorderColor = palette.primaryAccent.copy(alpha = 0.4f),
+                    focusedTextColor = palette.primaryAccent,
+                    unfocusedTextColor = palette.primaryAccent,
+                    cursorColor = palette.primaryAccent
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -752,7 +801,12 @@ fun NoteEditorScreen(
                     .testTag("note_editor_title_input")
             )
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(10.dp))
+            HorizontalDivider(
+                color = palette.primaryAccent.copy(alpha = 0.25f),
+                thickness = 1.dp
+            )
+            Spacer(modifier = Modifier.height(10.dp))
 
             Row(
                 modifier = Modifier
@@ -763,7 +817,7 @@ fun NoteEditorScreen(
             ) {
                 Text(
                     text = "NOTE CONTENT",
-                    color = VioletNeon,
+                    color = palette.textSecondary,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 1.2.sp
@@ -774,7 +828,7 @@ fun NoteEditorScreen(
                 }
                 Text(
                     text = "$wordCount words • $charCount chars",
-                    color = TextTertiary,
+                    color = palette.textTertiary,
                     fontSize = 11.sp
                 )
             }
@@ -785,24 +839,25 @@ fun NoteEditorScreen(
                 placeholder = {
                     Text(
                         "Start writing your note here...",
-                        color = TextTertiary,
+                        color = palette.textTertiary,
                         fontSize = 15.sp
                     )
                 },
                 textStyle = TextStyle(
-                    color = TextPrimary,
+                    color = palette.textPrimary,
+                    fontFamily = FontFamily.SansSerif,
                     fontSize = 15.sp,
-                    lineHeight = 23.sp
+                    lineHeight = 24.sp
                 ),
                 shape = RoundedCornerShape(16.dp),
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = SurfaceDark.copy(alpha = 0.96f),
-                    unfocusedContainerColor = SurfaceDark.copy(alpha = 0.90f),
-                    focusedBorderColor = VioletNeon,
-                    unfocusedBorderColor = BorderSubtle,
-                    focusedTextColor = TextPrimary,
-                    unfocusedTextColor = TextPrimary,
-                    cursorColor = CyanNeon
+                    focusedContainerColor = palette.surface,
+                    unfocusedContainerColor = palette.surface.copy(alpha = 0.92f),
+                    focusedBorderColor = palette.secondaryAccent,
+                    unfocusedBorderColor = palette.borderSubtle,
+                    focusedTextColor = palette.textPrimary,
+                    unfocusedTextColor = palette.textPrimary,
+                    cursorColor = palette.primaryAccent
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -817,14 +872,14 @@ fun NoteEditorScreen(
     if (showDiscardDialog) {
         AlertDialog(
             onDismissRequest = { showDiscardDialog = false },
-            containerColor = SurfaceElevated,
+            containerColor = palette.surfaceElevated,
             title = {
-                Text("Discard Unsaved Changes?", color = TextPrimary, fontWeight = FontWeight.Bold)
+                Text("Discard Unsaved Changes?", color = palette.textPrimary, fontWeight = FontWeight.Bold)
             },
             text = {
                 Text(
                     "You have unsaved edits in this note. Would you like to save before leaving?",
-                    color = TextSecondary,
+                    color = palette.textSecondary,
                     fontSize = 13.sp
                 )
             },
@@ -842,7 +897,7 @@ fun NoteEditorScreen(
             dismissButton = {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextButton(onClick = { showDiscardDialog = false }) {
-                        Text("Keep Editing", color = TextSecondary)
+                        Text("Keep Editing", color = palette.textSecondary)
                     }
                     TextButton(
                         onClick = {

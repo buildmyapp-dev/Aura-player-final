@@ -70,16 +70,29 @@ fun AuraPremiumCard(
     val resolvedAccent = if (accentColor == CyanNeon) palette.primaryAccent else accentColor
     val shape = RoundedCornerShape(cornerRadius)
 
-    val bgBrush = if (palette.isLight) {
-        Brush.linearGradient(
+    val bgBrush = when {
+        palette.isLight -> Brush.linearGradient(
             colors = if (isHighlighted) {
                 listOf(palette.surface, palette.surfaceElevated)
             } else {
                 listOf(palette.surface, palette.surface)
             }
         )
-    } else {
-        Brush.linearGradient(
+        palette.isGlass -> Brush.linearGradient(
+            colors = if (isHighlighted) {
+                listOf(
+                    resolvedAccent.copy(alpha = 0.22f),
+                    palette.surfaceElevated.copy(alpha = (palette.glassAlpha + 0.08f).coerceAtMost(0.95f)),
+                    palette.cardBg.copy(alpha = palette.glassAlpha)
+                )
+            } else {
+                listOf(
+                    palette.surfaceElevated.copy(alpha = (palette.glassAlpha + 0.04f).coerceAtMost(0.92f)),
+                    palette.cardBg.copy(alpha = palette.glassAlpha)
+                )
+            }
+        )
+        else -> Brush.linearGradient(
             colors = if (isHighlighted) {
                 listOf(
                     resolvedAccent.copy(alpha = 0.18f),
@@ -96,8 +109,9 @@ fun AuraPremiumCard(
     }
 
     val borderColor = when {
-        isHighlighted -> resolvedAccent.copy(alpha = 0.65f)
+        isHighlighted -> resolvedAccent.copy(alpha = if (palette.isGlass) 0.80f else 0.65f)
         palette.isLight -> palette.borderSubtle
+        palette.isGlass -> palette.borderSubtle.copy(alpha = 0.55f)
         else -> resolvedAccent.copy(alpha = 0.24f)
     }
 

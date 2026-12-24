@@ -7,10 +7,18 @@ import com.example.data.repository.AuraRepository
 import com.example.drive.AuraBackupManager
 import com.example.drive.GoogleDriveClient
 import com.example.player.AuraAudioPlayer
+import com.example.player.SmartIntroSkipEngine
 import com.example.security.SecureCredentialStore
 import com.example.voice.VoiceControlManager
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 class AuraApplication : Application() {
+    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val analyzingTrackIds = java.util.Collections.synchronizedSet(mutableSetOf<String>())
+
     val preferences: AuraPreferencesManager by lazy {
         AuraPreferencesManager(applicationContext)
     }
@@ -23,6 +31,36 @@ class AuraApplication : Application() {
         AuraAudioPlayer(applicationContext).also { player ->
             player.onPersistLastTrack = { trackId, positionSec ->
                 preferences.saveLastPlayback(trackId, positionSec)
+            }
+            player.isSmartIntroSkipEnabled = {
+                preferences.settings.value.smartIntroSkipEnabled
+            }
+            player.onTrackStartedPlaying = { track ->
+                appScope.launch {
+                    val now = System.currentTimeMillis()
+                    repository.recordTrackPlayed(track.id, now)
+                    player.updateTrackMetadata(track.copy(lastPlayedAt = now))
+                }
+            }
+            player.onTrackPlayCountThresholdReached = { track ->
+                appScope.launch {
+                    val now = System.currentTimeMillis()
+                    repository.incrementPlayCount(track.id, now)
+                    player.updateTrackMetadata(track.copy(playCount = track.playCount + 1, lastPlayedAt = now))
+                }
+            }
+            player.onAnalyzeIntroRequested = { track ->
+                if (analyzingTrackIds.add(track.id)) {
+                    appScope.launch {
+                        try {
+                            val result = SmartIntroSkipEngine.analyzeTrack(applicationContext, track)
+                            repository.updateDetectedIntroStart(track.id, result.detectedVocalStartMs)
+                            player.updateTrackMetadata(track.copy(introDetectedStartMs = result.detectedVocalStartMs))
+                        } finally {
+                            analyzingTrackIds.remove(track.id)
+                        }
+                    }
+                }
             }
         }
     }

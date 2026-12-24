@@ -42,8 +42,22 @@ object CustomBackgroundStorage {
     const val MAX_DIM_OPACITY = 0.85f
     const val DEFAULT_DIM_OPACITY = 0.55f
 
+    const val MIN_IMAGE_OPACITY = 0.15f
+    const val MAX_IMAGE_OPACITY = 1.0f
+    const val DEFAULT_IMAGE_OPACITY = 1.0f
+
+    const val MIN_BLUR_RADIUS_DP = 0f
+    const val MAX_BLUR_RADIUS_DP = 24f
+    const val DEFAULT_BLUR_RADIUS_DP = 0f
+
     fun clampDimOpacity(value: Float): Float =
         if (value.isNaN()) DEFAULT_DIM_OPACITY else value.coerceIn(MIN_DIM_OPACITY, MAX_DIM_OPACITY)
+
+    fun clampImageOpacity(value: Float): Float =
+        if (value.isNaN()) DEFAULT_IMAGE_OPACITY else value.coerceIn(MIN_IMAGE_OPACITY, MAX_IMAGE_OPACITY)
+
+    fun clampBlurRadiusDp(value: Float): Float =
+        if (value.isNaN()) DEFAULT_BLUR_RADIUS_DP else value.coerceIn(MIN_BLUR_RADIUS_DP, MAX_BLUR_RADIUS_DP)
 
     fun clampOffset(value: Float): Float =
         if (value.isNaN()) 0.5f else value.coerceIn(0f, 1f)

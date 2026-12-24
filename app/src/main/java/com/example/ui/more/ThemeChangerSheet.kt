@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -88,8 +89,12 @@ fun ThemeChangerDialog(
     customBgOffsetX: Float = 0.5f,
     customBgOffsetY: Float = 0.5f,
     customBgRevision: Long = 0L,
+    customBgImageOpacity: Float = CustomBackgroundStorage.DEFAULT_IMAGE_OPACITY,
+    customBgBlurRadiusDp: Float = CustomBackgroundStorage.DEFAULT_BLUR_RADIUS_DP,
     onCustomBgSaved: (String) -> Unit = {},
     onCustomBgDimChange: (Float) -> Unit = {},
+    onCustomBgImageOpacityChange: (Float) -> Unit = {},
+    onCustomBgBlurRadiusChange: (Float) -> Unit = {},
     onCustomBgScaleModeChange: (String) -> Unit = {},
     onCustomBgOffsetChange: (Float, Float) -> Unit = { _, _ -> },
     onCustomBgRemove: () -> Unit = {},
@@ -139,7 +144,7 @@ fun ThemeChangerDialog(
     ) {
         Surface(
             shape = RoundedCornerShape(24.dp),
-            color = activePalette.surfaceElevated,
+            color = activePalette.dialogBg,
             border = BorderStroke(1.dp, activePalette.primaryAccent.copy(alpha = 0.45f)),
             modifier = Modifier
                 .fillMaxWidth(0.94f)
@@ -227,6 +232,8 @@ fun ThemeChangerDialog(
                         customBgOffsetX = customBgOffsetX,
                         customBgOffsetY = customBgOffsetY,
                         customBgRevision = customBgRevision,
+                        customBgImageOpacity = customBgImageOpacity,
+                        customBgBlurRadiusDp = customBgBlurRadiusDp,
                         modifier = Modifier.fillMaxSize()
                     )
 
@@ -449,19 +456,67 @@ fun ThemeChangerDialog(
                                 }
                             }
 
-                            // Dimming Overlay Slider (ensures UI text remains crisp & readable)
+                            // Background Opacity Slider (controls image alpha over base theme gradient)
                             Column {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
-                                    Text("Dimming Overlay", color = activePalette.textSecondary, fontSize = 11.sp)
+                                    Text("Background Opacity", color = activePalette.textSecondary, fontSize = 11.sp)
+                                    Text("${(customBgImageOpacity * 100f).roundToInt()}%", color = previewPalette.primaryAccent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                }
+                                Slider(
+                                    value = customBgImageOpacity.coerceIn(
+                                        CustomBackgroundStorage.MIN_IMAGE_OPACITY,
+                                        CustomBackgroundStorage.MAX_IMAGE_OPACITY
+                                    ),
+                                    onValueChange = { onCustomBgImageOpacityChange(it) },
+                                    valueRange = CustomBackgroundStorage.MIN_IMAGE_OPACITY..CustomBackgroundStorage.MAX_IMAGE_OPACITY,
+                                    colors = SliderDefaults.colors(
+                                        thumbColor = previewPalette.primaryAccent,
+                                        activeTrackColor = previewPalette.primaryAccent,
+                                        inactiveTrackColor = activePalette.borderSubtle
+                                    )
+                                )
+                            }
+
+                            // Background Darkness / Dimming Overlay Slider (ensures UI text remains crisp & readable)
+                            Column {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text("Background Darkness", color = activePalette.textSecondary, fontSize = 11.sp)
                                     Text("${(customBgDimOpacity * 100f).roundToInt()}%", color = previewPalette.primaryAccent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                 }
                                 Slider(
                                     value = customBgDimOpacity.coerceIn(0f, CustomBackgroundStorage.MAX_DIM_OPACITY),
                                     onValueChange = { onCustomBgDimChange(it) },
                                     valueRange = 0f..CustomBackgroundStorage.MAX_DIM_OPACITY,
+                                    colors = SliderDefaults.colors(
+                                        thumbColor = previewPalette.primaryAccent,
+                                        activeTrackColor = previewPalette.primaryAccent,
+                                        inactiveTrackColor = activePalette.borderSubtle
+                                    )
+                                )
+                            }
+
+                            // Background Blur Slider (API 31+ native blur, soft haze fallback on older Android)
+                            Column {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text("Background Blur", color = activePalette.textSecondary, fontSize = 11.sp)
+                                    Text("${customBgBlurRadiusDp.roundToInt()} dp", color = previewPalette.primaryAccent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                }
+                                Slider(
+                                    value = customBgBlurRadiusDp.coerceIn(
+                                        CustomBackgroundStorage.MIN_BLUR_RADIUS_DP,
+                                        CustomBackgroundStorage.MAX_BLUR_RADIUS_DP
+                                    ),
+                                    onValueChange = { onCustomBgBlurRadiusChange(it) },
+                                    valueRange = CustomBackgroundStorage.MIN_BLUR_RADIUS_DP..CustomBackgroundStorage.MAX_BLUR_RADIUS_DP,
                                     colors = SliderDefaults.colors(
                                         thumbColor = previewPalette.primaryAccent,
                                         activeTrackColor = previewPalette.primaryAccent,
@@ -526,19 +581,25 @@ fun ThemeChangerDialog(
                 val displayedThemes = remember(themeFilter) {
                     when (themeFilter) {
                         "simple" -> AppTheme.simplePresets
+                        "glass" -> AppTheme.glassThemes
+                        "anime" -> AppTheme.animeThemes
                         "signature" -> AppTheme.signatureThemes
                         else -> AppTheme.entries
                     }
                 }
 
-                // Filter bar: All | Simple (7) | Signature (15)
+                // Horizontally scrollable filter bar: All | Simple | Glass | Anime | Signature
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     listOf(
                         "all" to "All (${AppTheme.entries.size})",
                         "simple" to "Simple (${AppTheme.simplePresets.size})",
+                        "glass" to "Glass (${AppTheme.glassThemes.size})",
+                        "anime" to "Anime (${AppTheme.animeThemes.size})",
                         "signature" to "Signature (${AppTheme.signatureThemes.size})"
                     ).forEach { (id, label) ->
                         val active = themeFilter == id
@@ -547,13 +608,12 @@ fun ThemeChangerDialog(
                             color = if (active) previewPalette.primaryAccent.copy(alpha = 0.18f) else activePalette.surface,
                             border = BorderStroke(1.dp, if (active) previewPalette.primaryAccent else activePalette.borderSubtle),
                             modifier = Modifier
-                                .weight(1f)
                                 .clip(RoundedCornerShape(10.dp))
                                 .clickable { themeFilter = id }
                                 .testTag("theme_filter_$id")
                         ) {
                             Box(
-                                modifier = Modifier.padding(vertical = 7.dp),
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
@@ -570,12 +630,12 @@ fun ThemeChangerDialog(
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                // THEME PREVIEW GRID (Simple Professional Presets appear first)
+                // THEME PREVIEW GRID (Shows background, mini card, mini player bar, accent dots, text color & selection)
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(2),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(256.dp),
+                        .height(276.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                     contentPadding = PaddingValues(bottom = 8.dp)
@@ -588,10 +648,10 @@ fun ThemeChangerDialog(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(88.dp)
+                                .height(104.dp)
                                 .clip(RoundedCornerShape(15.dp))
                                 .background(
-                                    Brush.linearGradient(listOf(p.bgTop, p.bgMid, p.surfaceElevated))
+                                    Brush.linearGradient(listOf(p.bgTop, p.bgMid, p.bgBottom))
                                 )
                                 .border(
                                     width = if (isSelected) 2.dp else 1.dp,
@@ -602,7 +662,7 @@ fun ThemeChangerDialog(
                                     selectedCandidate = theme
                                     onPreviewThemeChanged(theme)
                                 }
-                                .padding(10.dp)
+                                .padding(9.dp)
                                 .testTag("theme_card_${theme.name}")
                         ) {
                             Column(
@@ -615,22 +675,22 @@ fun ThemeChangerDialog(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     // Accent color dots
-                                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                         Box(
                                             modifier = Modifier
-                                                .size(12.dp)
+                                                .size(11.dp)
                                                 .clip(CircleShape)
                                                 .background(p.primaryAccent)
                                         )
                                         Box(
                                             modifier = Modifier
-                                                .size(12.dp)
+                                                .size(11.dp)
                                                 .clip(CircleShape)
                                                 .background(p.secondaryAccent)
                                         )
                                         Box(
                                             modifier = Modifier
-                                                .size(12.dp)
+                                                .size(11.dp)
                                                 .clip(CircleShape)
                                                 .background(p.tertiaryAccent)
                                         )
@@ -639,7 +699,7 @@ fun ThemeChangerDialog(
                                     if (isSelected) {
                                         Box(
                                             modifier = Modifier
-                                                .size(20.dp)
+                                                .size(19.dp)
                                                 .clip(CircleShape)
                                                 .background(p.primaryAccent),
                                             contentAlignment = Alignment.Center
@@ -648,15 +708,76 @@ fun ThemeChangerDialog(
                                                 imageVector = Icons.Default.Check,
                                                 contentDescription = "Selected",
                                                 tint = p.onAccent,
-                                                modifier = Modifier.size(13.dp)
+                                                modifier = Modifier.size(12.dp)
                                             )
                                         }
                                     } else if (isApplied) {
                                         Text(
                                             text = "Active",
                                             color = p.primaryAccent,
-                                            fontSize = 9.sp,
+                                            fontSize = 8.5.sp,
                                             fontWeight = FontWeight.Bold
+                                        )
+                                    } else {
+                                        Text(
+                                            text = theme.badgeTag,
+                                            color = p.textTertiary,
+                                            fontSize = 8.sp,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    }
+                                }
+
+                                // Mini simulated card + mini player preview thumbnail
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(14.dp)
+                                            .clip(RoundedCornerShape(5.dp))
+                                            .background(p.cardBg.copy(alpha = if (p.isGlass) 0.78f else 0.94f))
+                                            .border(0.6.dp, p.borderSubtle, RoundedCornerShape(5.dp))
+                                            .padding(horizontal = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(8.dp)
+                                                .clip(RoundedCornerShape(2.dp))
+                                                .background(p.primaryAccent)
+                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .height(4.dp)
+                                                .clip(RoundedCornerShape(2.dp))
+                                                .background(p.textPrimary.copy(alpha = 0.72f))
+                                        )
+                                    }
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(11.dp)
+                                            .clip(RoundedCornerShape(4.dp))
+                                            .background(p.miniPlayerBg.copy(alpha = if (p.isGlass) 0.85f else 0.96f))
+                                            .border(0.7.dp, p.miniPlayerBorder.copy(alpha = 0.78f), RoundedCornerShape(4.dp))
+                                            .padding(horizontal = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .width(34.dp)
+                                                .height(3.dp)
+                                                .clip(RoundedCornerShape(2.dp))
+                                                .background(p.primaryAccent)
+                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .size(6.dp)
+                                                .clip(CircleShape)
+                                                .background(p.secondaryAccent)
                                         )
                                     }
                                 }
@@ -665,7 +786,7 @@ fun ThemeChangerDialog(
                                     Text(
                                         text = theme.displayName,
                                         color = p.textPrimary,
-                                        fontSize = 12.sp,
+                                        fontSize = 11.5.sp,
                                         fontWeight = FontWeight.Bold,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
@@ -673,7 +794,7 @@ fun ThemeChangerDialog(
                                     Text(
                                         text = theme.subtitle,
                                         color = p.textSecondary,
-                                        fontSize = 9.sp,
+                                        fontSize = 8.5.sp,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )

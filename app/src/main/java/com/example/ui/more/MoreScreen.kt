@@ -126,8 +126,8 @@ import com.example.voice.VoiceNavTarget
 import kotlinx.coroutines.launch
 
 enum class MoreDetailSection(val title: String) {
-    BACKUP_RESTORE("Backup & Restore"),
-    GOOGLE_DRIVE("Google Drive Backup & Sync"),
+    BACKUP_RESTORE("Local Backup & Restore"),
+    GOOGLE_DRIVE("Local Backup & Restore"),
     GEMINI_ASSISTANT("Intelligent App Assistant"),
     VOICE_CONTROL("Hey Jarvis Voice Control"),
     PERFORMANCE_HAPTICS("Performance, 90 FPS & Haptics"),
@@ -176,21 +176,11 @@ fun MoreScreen(
     // If a dedicated detail screen is open, render it full-screen
     if (activeDetailSection != null) {
         when (activeDetailSection) {
-            MoreDetailSection.BACKUP_RESTORE -> {
+            MoreDetailSection.BACKUP_RESTORE,
+            MoreDetailSection.GOOGLE_DRIVE -> {
                 BackupRestoreScreen(
                     repository = repository,
                     backupManager = backupManager,
-                    driveClient = googleDriveClient,
-                    uiSettings = uiSettings,
-                    onOpenDriveSettings = { onSelectDetailSection(MoreDetailSection.GOOGLE_DRIVE) },
-                    onBack = { onSelectDetailSection(null) }
-                )
-            }
-            MoreDetailSection.GOOGLE_DRIVE -> {
-                GoogleDriveScreen(
-                    driveClient = googleDriveClient,
-                    backupManager = backupManager,
-                    preferences = preferences,
                     uiSettings = uiSettings,
                     onBack = { onSelectDetailSection(null) }
                 )
@@ -377,7 +367,7 @@ fun MoreScreen(
                 verticalArrangement = Arrangement.spacedBy(9.dp),
                 contentPadding = PaddingValues(bottom = 116.dp)
             ) {
-                // 1. PRIORITY SERVICES AT TOP: Google Drive, File/Video Transfer, Backup, Assistant & Voice
+                // 1. PRIORITY SERVICES AT TOP: Local Backup, File/Video Transfer, Assistant & Voice
                 item(key = "section_services_top") {
                     DashboardGroupLabel("SERVICES, BACKUP & TRANSFER", palette.primaryAccent)
                 }
@@ -385,29 +375,14 @@ fun MoreScreen(
                 item(key = "card_backup_restore") {
                     SettingsDashboardCard(
                         icon = Icons.Default.Backup,
-                        title = "Backup & Restore",
-                        description = "Notebook & Hisab backups (.aura), Local Storage & Google Drive",
-                        currentValue = if (driveState.isConnected) "Local + Drive" else "Local Ready",
+                        title = "Local Backup & Restore",
+                        description = "My Hisab & My Notes local backups (.aura) on device storage",
+                        currentValue = "Local Ready",
                         accent = palette.primaryAccent,
                         testTag = "more_card_backup_restore",
                         onOpenDetail = {
                             AuraHaptics.performTapConfirm(view, context, uiSettings.hapticFeedbackEnabled)
                             onSelectDetailSection(MoreDetailSection.BACKUP_RESTORE)
-                        }
-                    )
-                }
-
-                item(key = "card_google_drive") {
-                    SettingsDashboardCard(
-                        icon = if (driveState.isConnected) Icons.Default.CloudDone else Icons.Default.CloudQueue,
-                        title = "Google Drive Backup & Sync",
-                        description = "Cloud sync & backup/restore for Notebook, My Hisaab & settings",
-                        currentValue = driveStatusBadge,
-                        accent = if (driveState.isConnected) EmeraldNeon else palette.primaryAccent,
-                        testTag = "more_card_google_drive",
-                        onOpenDetail = {
-                            AuraHaptics.performTapConfirm(view, context, uiSettings.hapticFeedbackEnabled)
-                            onSelectDetailSection(MoreDetailSection.GOOGLE_DRIVE)
                         }
                     )
                 }
@@ -500,9 +475,9 @@ fun MoreScreen(
                 item(key = "card_performance_haptics") {
                     SettingsDashboardCard(
                         icon = Icons.Default.Speed,
-                        title = "Performance, 90 FPS & Haptics",
-                        description = "Adaptive refresh rate, haptic feedback & playback speed",
-                        currentValue = "${refreshRateStatus.appliedTargetHz.toInt()} Hz • Haptics ${if (uiSettings.hapticFeedbackEnabled) "On" else "Off"}",
+                        title = "Playback, 90 FPS & Haptics",
+                        description = "Smart Intro Skip, playback speed, refresh rate & haptics",
+                        currentValue = "Intro ${if (uiSettings.smartIntroSkipEnabled) "On" else "Off"} • ${refreshRateStatus.appliedTargetHz.toInt()} Hz",
                         accent = CyanNeon,
                         testTag = "more_card_performance",
                         onOpenDetail = {
@@ -636,11 +611,15 @@ fun MoreScreen(
             customBgOffsetX = uiSettings.customBgOffsetX,
             customBgOffsetY = uiSettings.customBgOffsetY,
             customBgRevision = uiSettings.customBgRevision,
+            customBgImageOpacity = uiSettings.customBgImageOpacity,
+            customBgBlurRadiusDp = uiSettings.customBgBlurRadiusDp,
             onCustomBgSaved = { savedPath ->
                 preferences.setCustomBgImagePath(savedPath)
                 AuraHaptics.performSettingChanged(view, context, uiSettings.hapticFeedbackEnabled)
             },
             onCustomBgDimChange = { opacity -> preferences.setCustomBgDimOpacity(opacity) },
+            onCustomBgImageOpacityChange = { opacity -> preferences.setCustomBgImageOpacity(opacity) },
+            onCustomBgBlurRadiusChange = { radius -> preferences.setCustomBgBlurRadiusDp(radius) },
             onCustomBgScaleModeChange = { mode -> preferences.setCustomBgScaleMode(mode) },
             onCustomBgOffsetChange = { x, y -> preferences.setCustomBgOffset(x, y) },
             onCustomBgRemove = {
@@ -861,6 +840,7 @@ private fun PerformanceAndHapticsDetailScreen(
     onHighRefreshRateChanged: (Boolean) -> Unit,
     onBack: () -> Unit
 ) {
+    val palette = LocalAuraPalette.current
     val context = LocalContext.current
     val view = LocalView.current
 
@@ -887,7 +867,7 @@ private fun PerformanceAndHapticsDetailScreen(
         // Haptic Feedback Card
         Surface(
             shape = RoundedCornerShape(16.dp),
-            color = SurfaceDark,
+            color = palette.surface,
             border = BorderStroke(1.dp, VioletNeon.copy(alpha = 0.4f)),
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -901,10 +881,10 @@ private fun PerformanceAndHapticsDetailScreen(
                         Icon(Icons.Default.Vibration, contentDescription = null, tint = VioletNeon, modifier = Modifier.size(20.dp))
                         Spacer(modifier = Modifier.width(10.dp))
                         Column {
-                            Text("Haptic Feedback on Setting Changes", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            Text("Haptic Feedback on Setting Changes", color = palette.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                             Text(
                                 text = "Short confirmation vibration whenever a setting is saved (never continuous)",
-                                color = TextSecondary,
+                                color = palette.textSecondary,
                                 fontSize = 11.sp
                             )
                         }
@@ -940,6 +920,62 @@ private fun PerformanceAndHapticsDetailScreen(
             }
         }
 
+        // Music Settings → Playback Settings: Smart Intro Skip (Default OFF)
+        val detailPalette = LocalAuraPalette.current
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = detailPalette.surfaceElevated,
+            border = BorderStroke(1.dp, detailPalette.primaryAccent.copy(alpha = 0.45f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                    Text(
+                        text = "PLAYBACK SETTINGS",
+                        color = detailPalette.primaryAccent,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = "Smart Intro Skip",
+                        color = detailPalette.textPrimary,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "Automatically starts songs ~3 seconds before actual vocals begin using offline lyrics & audio analysis. Default: OFF.",
+                        color = detailPalette.textSecondary,
+                        fontSize = 11.sp,
+                        lineHeight = 16.sp
+                    )
+                }
+                Switch(
+                    checked = uiSettings.smartIntroSkipEnabled,
+                    onCheckedChange = { enabled ->
+                        preferences.setSmartIntroSkipEnabled(enabled)
+                        AuraHaptics.performSettingChanged(view, context, uiSettings.hapticFeedbackEnabled)
+                        Toast.makeText(
+                            context,
+                            if (enabled) "Smart Intro Skip enabled" else "Smart Intro Skip disabled",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    },
+                    colors = SwitchDefaults.colors(
+                        checkedTrackColor = detailPalette.primaryAccent,
+                        checkedThumbColor = detailPalette.onAccent
+                    ),
+                    modifier = Modifier.testTag("settings_smart_intro_skip_switch")
+                )
+            }
+        }
+
         // Default Playback Speed Card
         EditableSettingDetailRow(
             icon = Icons.Default.Equalizer,
@@ -966,13 +1002,13 @@ private fun PerformanceAndHapticsDetailScreen(
     if (showRefreshEditDialog) {
         AlertDialog(
             onDismissRequest = { showRefreshEditDialog = false },
-            containerColor = SurfaceElevated,
-            title = { Text("Edit Display Refresh Mode", color = TextPrimary, fontWeight = FontWeight.Bold) },
+            containerColor = palette.surfaceElevated,
+            title = { Text("Edit Display Refresh Mode", color = palette.textPrimary, fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         text = "Hardware detected: max ${refreshRateStatus.maxSupportedHz.toInt()} Hz. Aura Player safely respects your display's supported refresh modes and never forces unsupported rates.",
-                        color = TextSecondary,
+                        color = palette.textSecondary,
                         fontSize = 12.sp
                     )
                     listOf(
@@ -982,8 +1018,8 @@ private fun PerformanceAndHapticsDetailScreen(
                         val selected = uiSettings.highRefreshRateEnabled == enabledOption
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = if (selected) CyanNeon.copy(alpha = 0.2f) else SurfaceDark,
-                            border = BorderStroke(1.dp, if (selected) CyanNeon else BorderSubtle),
+                            color = if (selected) CyanNeon.copy(alpha = 0.2f) else palette.surface,
+                            border = BorderStroke(1.dp, if (selected) CyanNeon else palette.borderSubtle),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(12.dp))
@@ -996,7 +1032,7 @@ private fun PerformanceAndHapticsDetailScreen(
                         ) {
                             Text(
                                 text = label,
-                                color = if (selected) CyanNeon else TextPrimary,
+                                color = if (selected) CyanNeon else palette.textPrimary,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.padding(12.dp)
@@ -1016,8 +1052,8 @@ private fun PerformanceAndHapticsDetailScreen(
     if (showSpeedEditDialog) {
         AlertDialog(
             onDismissRequest = { showSpeedEditDialog = false },
-            containerColor = SurfaceElevated,
-            title = { Text("Select Default Playback Speed", color = TextPrimary, fontWeight = FontWeight.Bold) },
+            containerColor = palette.surfaceElevated,
+            title = { Text("Select Default Playback Speed", color = palette.textPrimary, fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(0.75f to "0.75x (Slower)", 1.0f to "1.0x (Normal)", 1.25f to "1.25x (Faster)", 1.5f to "1.5x (Fast)")
@@ -1025,8 +1061,8 @@ private fun PerformanceAndHapticsDetailScreen(
                             val selected = kotlin.math.abs(uiSettings.playbackDefaultSpeed - spd) < 0.05f
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
-                                color = if (selected) BlueNeon.copy(alpha = 0.2f) else SurfaceDark,
-                                border = BorderStroke(1.dp, if (selected) BlueNeon else BorderSubtle),
+                                color = if (selected) BlueNeon.copy(alpha = 0.2f) else palette.surface,
+                                border = BorderStroke(1.dp, if (selected) BlueNeon else palette.borderSubtle),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(12.dp))
@@ -1038,7 +1074,7 @@ private fun PerformanceAndHapticsDetailScreen(
                             ) {
                                 Text(
                                     text = label,
-                                    color = if (selected) BlueNeon else TextPrimary,
+                                    color = if (selected) BlueNeon else palette.textPrimary,
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Bold,
                                     modifier = Modifier.padding(12.dp)
@@ -1059,8 +1095,8 @@ private fun PerformanceAndHapticsDetailScreen(
         val nextValue = !uiSettings.autoScanOnLaunch
         AlertDialog(
             onDismissRequest = { showAutoScanConfirmDialog = false },
-            containerColor = SurfaceElevated,
-            title = { Text("Change Auto-Scan Setting?", color = TextPrimary, fontWeight = FontWeight.Bold) },
+            containerColor = palette.surfaceElevated,
+            title = { Text("Change Auto-Scan Setting?", color = palette.textPrimary, fontWeight = FontWeight.Bold) },
             text = {
                 Text(
                     text = if (nextValue) {
@@ -1068,7 +1104,7 @@ private fun PerformanceAndHapticsDetailScreen(
                     } else {
                         "Disable automatic scan on launch? You can still rescan anytime from Library settings."
                     },
-                    color = TextSecondary,
+                    color = palette.textSecondary,
                     fontSize = 12.sp
                 )
             },
@@ -1086,7 +1122,7 @@ private fun PerformanceAndHapticsDetailScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showAutoScanConfirmDialog = false }) {
-                    Text("Cancel", color = TextSecondary)
+                    Text("Cancel", color = palette.textSecondary)
                 }
             }
         )
@@ -1102,6 +1138,7 @@ private fun LibraryAndPermissionsDetailScreen(
     onOpenAppSettings: () -> Unit,
     onBack: () -> Unit
 ) {
+    val palette = LocalAuraPalette.current
     val context = LocalContext.current
     val view = LocalView.current
     val scope = rememberCoroutineScope()
@@ -1123,7 +1160,7 @@ private fun LibraryAndPermissionsDetailScreen(
                 Icon(Icons.Default.Security, null, tint = BlueNeon, modifier = Modifier.size(22.dp))
                 Spacer(modifier = Modifier.width(10.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Media Access Permissions", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Text("Media Access Permissions", color = palette.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                     Text(
                         text = "Music: ${if (permissionState.hasAudioPermission) "Granted" else "Not Granted"}  •  Video: ${
                             when {
@@ -1177,15 +1214,15 @@ private fun LibraryAndPermissionsDetailScreen(
 
                 OutlinedButton(
                     onClick = onOpenAppSettings,
-                    border = BorderStroke(1.dp, BorderSubtle),
+                    border = BorderStroke(1.dp, palette.borderSubtle),
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier
                         .height(48.dp)
                         .testTag("settings_open_android_settings")
                 ) {
-                    Icon(Icons.Default.Settings, null, tint = TextPrimary, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Default.Settings, null, tint = palette.textPrimary, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(5.dp))
-                    Text("App Settings", color = TextPrimary, fontSize = 12.sp)
+                    Text("App Settings", color = palette.textPrimary, fontSize = 12.sp)
                 }
             }
 
@@ -1208,6 +1245,7 @@ private fun NotebookAndHisabDetailScreen(
     onOpenBackupRestore: () -> Unit,
     onBack: () -> Unit
 ) {
+    val palette = LocalAuraPalette.current
     val context = LocalContext.current
     val view = LocalView.current
     val scope = rememberCoroutineScope()
@@ -1262,7 +1300,7 @@ private fun NotebookAndHisabDetailScreen(
             accentColor = EmeraldNeon,
             contentPadding = PaddingValues(14.dp)
         ) {
-            Text("Quick Workspace & Backup Actions", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            Text("Quick Workspace & Backup Actions", color = palette.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.height(10.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
@@ -1291,20 +1329,10 @@ private fun NotebookAndHisabDetailScreen(
             ) {
                 Icon(Icons.Default.Backup, null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(6.dp))
-                Text("Open Backup & Restore (.aura)", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text("Open Local Backup & Restore (.aura)", fontSize = 12.sp, fontWeight = FontWeight.Bold)
             }
             Spacer(modifier = Modifier.height(8.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(
-                    onClick = onOpenGoogleDrive,
-                    border = BorderStroke(1.dp, CyanNeon.copy(alpha = 0.55f)),
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.weight(1f).height(46.dp)
-                ) {
-                    Icon(Icons.Default.CloudQueue, null, tint = CyanNeon, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Drive Backup", color = CyanNeon, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                }
                 OutlinedButton(
                     onClick = {
                         scope.launch {
@@ -1340,8 +1368,8 @@ private fun NotebookAndHisabDetailScreen(
     if (showSortEditDialog) {
         AlertDialog(
             onDismissRequest = { showSortEditDialog = false },
-            containerColor = SurfaceElevated,
-            title = { Text("Notebook Sort Order", color = TextPrimary, fontWeight = FontWeight.Bold) },
+            containerColor = palette.surfaceElevated,
+            title = { Text("Notebook Sort Order", color = palette.textPrimary, fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("updated" to "Last Edited (Newest)", "created" to "Date Created", "title" to "Title (A–Z)")
@@ -1349,8 +1377,8 @@ private fun NotebookAndHisabDetailScreen(
                             val selected = uiSettings.notebookSortOrder == code
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
-                                color = if (selected) BlueNeon.copy(alpha = 0.2f) else SurfaceDark,
-                                border = BorderStroke(1.dp, if (selected) BlueNeon else BorderSubtle),
+                                color = if (selected) BlueNeon.copy(alpha = 0.2f) else palette.surface,
+                                border = BorderStroke(1.dp, if (selected) BlueNeon else palette.borderSubtle),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(12.dp))
@@ -1360,7 +1388,7 @@ private fun NotebookAndHisabDetailScreen(
                                         showSortEditDialog = false
                                     }
                             ) {
-                                Text(label, color = if (selected) BlueNeon else TextPrimary, fontWeight = FontWeight.Bold, modifier = Modifier.padding(12.dp))
+                                Text(label, color = if (selected) BlueNeon else palette.textPrimary, fontWeight = FontWeight.Bold, modifier = Modifier.padding(12.dp))
                             }
                         }
                 }
@@ -1372,16 +1400,16 @@ private fun NotebookAndHisabDetailScreen(
     if (showLangEditDialog) {
         AlertDialog(
             onDismissRequest = { showLangEditDialog = false },
-            containerColor = SurfaceElevated,
-            title = { Text("Default Reminder Language", color = TextPrimary, fontWeight = FontWeight.Bold) },
+            containerColor = palette.surfaceElevated,
+            title = { Text("Default Reminder Language", color = palette.textPrimary, fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("hi" to "Hindi (हिन्दी)", "en" to "English").forEach { (code, label) ->
                         val selected = uiSettings.hisabReminderLang == code
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = if (selected) EmeraldNeon.copy(alpha = 0.2f) else SurfaceDark,
-                            border = BorderStroke(1.dp, if (selected) EmeraldNeon else BorderSubtle),
+                            color = if (selected) EmeraldNeon.copy(alpha = 0.2f) else palette.surface,
+                            border = BorderStroke(1.dp, if (selected) EmeraldNeon else palette.borderSubtle),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(12.dp))
@@ -1391,7 +1419,7 @@ private fun NotebookAndHisabDetailScreen(
                                     showLangEditDialog = false
                                 }
                         ) {
-                            Text(label, color = if (selected) EmeraldNeon else TextPrimary, fontWeight = FontWeight.Bold, modifier = Modifier.padding(12.dp))
+                            Text(label, color = if (selected) EmeraldNeon else palette.textPrimary, fontWeight = FontWeight.Bold, modifier = Modifier.padding(12.dp))
                         }
                     }
                 }
@@ -1404,8 +1432,8 @@ private fun NotebookAndHisabDetailScreen(
         val nextVal = !uiSettings.notebookAutoDraftEnabled
         AlertDialog(
             onDismissRequest = { showDraftConfirmDialog = false },
-            containerColor = SurfaceElevated,
-            title = { Text("Change Auto-Draft Recovery?", color = TextPrimary, fontWeight = FontWeight.Bold) },
+            containerColor = palette.surfaceElevated,
+            title = { Text("Change Auto-Draft Recovery?", color = palette.textPrimary, fontWeight = FontWeight.Bold) },
             text = {
                 Text(
                     text = if (nextVal) {
@@ -1413,7 +1441,7 @@ private fun NotebookAndHisabDetailScreen(
                     } else {
                         "Turn OFF automatic draft recovery? Unsaved notes will still prompt before discarding."
                     },
-                    color = TextSecondary,
+                    color = palette.textSecondary,
                     fontSize = 12.sp
                 )
             },
@@ -1440,6 +1468,7 @@ private fun NotificationsAndStorageDetailScreen(
     onOpenAppSettings: () -> Unit,
     onBack: () -> Unit
 ) {
+    val palette = LocalAuraPalette.current
     val context = LocalContext.current
     val view = LocalView.current
     var storageSummary by remember { mutableStateOf<LocalStorageSummary?>(null) }
@@ -1468,7 +1497,7 @@ private fun NotificationsAndStorageDetailScreen(
                     Icon(Icons.Default.Notifications, null, tint = AmberNeon, modifier = Modifier.size(20.dp))
                     Spacer(modifier = Modifier.width(10.dp))
                     Column {
-                        Text("Notification Permission", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        Text("Notification Permission", color = palette.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                         Text(
                             text = if (notifGranted) "Granted — Playback, Jarvis & My Hisaab alerts active" else "Not granted — tap Allow",
                             color = if (notifGranted) EmeraldNeon else AmberNeon,
@@ -1505,7 +1534,7 @@ private fun NotificationsAndStorageDetailScreen(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.Storage, null, tint = CyanBright, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("Local Database Storage", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Text("Local Database Storage", color = palette.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
             }
             Spacer(modifier = Modifier.height(8.dp))
             if (summary != null) {
@@ -1514,19 +1543,19 @@ private fun NotificationsAndStorageDetailScreen(
                 StorageStatRow("Notebook & Vault", "${summary.noteCount} notes • ${summary.vaultCount} vault items")
                 StorageStatRow("My Hisaab Ledger", "${summary.customerCount} parties • ${summary.transactionCount} entries")
             } else {
-                Text("Calculating local storage...", color = TextTertiary, fontSize = 12.sp)
+                Text("Calculating local storage...", color = palette.textTertiary, fontSize = 12.sp)
             }
 
-            HorizontalDivider(color = BorderSubtle.copy(alpha = 0.6f), modifier = Modifier.padding(vertical = 10.dp))
+            HorizontalDivider(color = palette.borderSubtle.copy(alpha = 0.6f), modifier = Modifier.padding(vertical = 10.dp))
 
             Row(verticalAlignment = Alignment.Top) {
                 Icon(Icons.Default.Info, null, tint = BlueNeon, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(8.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Aura Player — Personal Edition", color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Text("Aura Player — Personal Edition", color = palette.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     Text(
                         text = "Private single-device app. Notebook, Vault, and My Hisaab live locally in Room DB with safe migrations. Google Drive & Gemini API are strictly optional and user-configured. No Firebase, no ads, no subscriptions.",
-                        color = TextSecondary,
+                        color = palette.textSecondary,
                         fontSize = 11.sp,
                         lineHeight = 16.sp
                     )
@@ -1536,11 +1565,11 @@ private fun NotificationsAndStorageDetailScreen(
             Spacer(modifier = Modifier.height(10.dp))
             OutlinedButton(
                 onClick = onOpenAppSettings,
-                border = BorderStroke(1.dp, BorderSubtle),
+                border = BorderStroke(1.dp, palette.borderSubtle),
                 shape = RoundedCornerShape(10.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Manage Android Permissions & Battery", color = TextPrimary, fontSize = 12.sp)
+                Text("Manage Android Permissions & Battery", color = palette.textPrimary, fontSize = 12.sp)
             }
         }
     }
@@ -1553,6 +1582,7 @@ private fun P2PAndToolsDetailScreen(
     onOpenVideo: () -> Unit,
     onBack: () -> Unit
 ) {
+    val palette = LocalAuraPalette.current
     val context = LocalContext.current
     val view = LocalView.current
     var transferRole by remember { mutableStateOf<String?>(null) }
@@ -1569,11 +1599,11 @@ private fun P2PAndToolsDetailScreen(
             showBottomAccentStrip = true,
             contentPadding = PaddingValues(16.dp)
         ) {
-            Text("P2P Video & File Transfer", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            Text("P2P Video & File Transfer", color = palette.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = "Share songs and videos offline via Wi-Fi Direct / PIN pairing.",
-                color = TextSecondary,
+                color = palette.textSecondary,
                 fontSize = 12.sp
             )
             Spacer(modifier = Modifier.height(10.dp))
@@ -1612,7 +1642,7 @@ private fun P2PAndToolsDetailScreen(
             if (transferRole == "send") {
                 Spacer(modifier = Modifier.height(14.dp))
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-                    Text("Receiver connection PIN:", fontSize = 12.sp, color = TextSecondary)
+                    Text("Receiver connection PIN:", fontSize = 12.sp, color = palette.textSecondary)
                     Text(
                         text = generatedPin,
                         color = EmeraldNeon,
@@ -1642,8 +1672,8 @@ private fun P2PAndToolsDetailScreen(
                 Icon(Icons.Default.Equalizer, null, tint = AmberNeon, modifier = Modifier.size(22.dp))
                 Spacer(modifier = Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Open Audio Equalizer & Quick Drawer", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                    Text("5-band presets, 200% volume booster & sleep timer", color = TextSecondary, fontSize = 11.sp)
+                    Text("Open Audio Equalizer & Quick Drawer", color = palette.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Text("5-band presets, 200% volume booster & sleep timer", color = palette.textSecondary, fontSize = 11.sp)
                 }
             }
         }
@@ -1660,9 +1690,10 @@ private fun EditableSettingDetailRow(
     testTag: String,
     onEdit: () -> Unit
 ) {
+    val palette = LocalAuraPalette.current
     Surface(
         shape = RoundedCornerShape(16.dp),
-        color = SurfaceDark,
+        color = palette.surface,
         border = BorderStroke(1.dp, accent.copy(alpha = 0.35f)),
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -1683,8 +1714,8 @@ private fun EditableSettingDetailRow(
             }
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text(title, color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                Text(description, color = TextSecondary, fontSize = 11.sp, lineHeight = 14.sp)
+                Text(title, color = palette.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Text(description, color = palette.textSecondary, fontSize = 11.sp, lineHeight = 14.sp)
                 Spacer(modifier = Modifier.height(4.dp))
                 Text("Current: $currentValue", color = accent, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
             }
@@ -1707,14 +1738,15 @@ private fun EditableSettingDetailRow(
 
 @Composable
 private fun StorageStatRow(label: String, value: String) {
+    val palette = LocalAuraPalette.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 2.dp),
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Text(label, color = TextSecondary, fontSize = 12.sp)
-        Text(value, color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        Text(label, color = palette.textSecondary, fontSize = 12.sp)
+        Text(value, color = palette.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -1724,6 +1756,7 @@ private fun FeatureBadgeChip(
     label: String,
     accent: Color
 ) {
+    val palette = LocalAuraPalette.current
     Surface(
         shape = RoundedCornerShape(8.dp),
         color = accent.copy(alpha = 0.14f),
@@ -1735,7 +1768,7 @@ private fun FeatureBadgeChip(
         ) {
             Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(12.dp))
             Spacer(modifier = Modifier.width(4.dp))
-            Text(label, color = TextPrimary, fontSize = 10.sp, fontWeight = FontWeight.Medium)
+            Text(label, color = palette.textPrimary, fontSize = 10.sp, fontWeight = FontWeight.Medium)
         }
     }
 }

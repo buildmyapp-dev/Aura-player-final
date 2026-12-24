@@ -147,7 +147,7 @@ object AuraArchiveCodec {
     const val APP_NAME = "Aura Player"
     const val CURRENT_FORMAT_VERSION = 2
     const val MAX_SUPPORTED_FORMAT_VERSION = 2
-    const val CURRENT_DB_SCHEMA_VERSION = 3
+    const val CURRENT_DB_SCHEMA_VERSION = 4
     const val FILE_EXTENSION = "aura"
     const val MIME_TYPE_AURA = "application/octet-stream"
 
@@ -176,9 +176,9 @@ object AuraArchiveCodec {
 
     /**
      * Automatic backup file naming convention:
-     * - Notebook only -> `My_Note_YYYY-MM-DD_HH-mm-ss.aura`
+     * - Notebook only -> `My_Notes_YYYY-MM-DD_HH-mm-ss.aura`
      * - Hisab only    -> `My_Hisab_YYYY-MM-DD_HH-mm-ss.aura`
-     * - Both / full   -> `Aura_Backup_YYYY-MM-DD_HH-mm-ss.aura`
+     * - Both / full   -> `Aura_Complete_Backup_YYYY-MM-DD_HH-mm-ss.aura`
      */
     fun formatBackupFileName(
         selectedCategories: Set<BackupCategory>,
@@ -196,9 +196,9 @@ object AuraArchiveCodec {
             BackupCategory.OTHER_PERSONAL_DATA !in selectedCategories
 
         val prefix = when {
-            hasOnlyNotebook -> "My_Note"
+            hasOnlyNotebook -> "My_Notes"
             hasOnlyHisab -> "My_Hisab"
-            else -> "Aura_Backup"
+            else -> "Aura_Complete_Backup"
         }
         return "${prefix}_${formatTimestampForFile(nowMs)}.$FILE_EXTENSION"
     }

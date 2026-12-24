@@ -22,7 +22,12 @@ data class MediaItem(
     val bitrate: String? = null,
     val addedAt: Long = System.currentTimeMillis(),
     val isFavorite: Boolean = false,
-    val lastPlayedPosition: Long = 0L // in seconds
+    val lastPlayedPosition: Long = 0L, // in seconds
+    val playCount: Int = 0,
+    val lastPlayedAt: Long = 0L,
+    val introDetectedStartMs: Long = -1L, // -1 = not analyzed yet, 0 = none detected
+    val introManualStartMs: Long = -1L, // -1 = use automatic detection
+    val introSkipDisabled: Boolean = false
 )
 
 @Immutable
@@ -123,7 +128,8 @@ data class HisabCustomerEntity(
     val category: String = "General",
     val openingBalancePaise: Long = 0L,
     val createdAt: Long = System.currentTimeMillis(),
-    val updatedAt: Long = System.currentTimeMillis()
+    val updatedAt: Long = System.currentTimeMillis(),
+    val referenceCode: String = ""
 ) {
     companion object {
         const val TYPE_CUSTOMER = "CUSTOMER"
@@ -228,7 +234,8 @@ data class HisabReminderEntity(
     val message: String,
     val scheduledAt: Long,
     val isCompleted: Boolean = false,
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    val referenceCode: String = ""
 )
 
 @Immutable
@@ -251,7 +258,9 @@ enum class AppTheme(
     val displayName: String,
     val subtitle: String,
     val badgeTag: String,
-    val isSimplePreset: Boolean = false
+    val isSimplePreset: Boolean = false,
+    val isGlassTheme: Boolean = false,
+    val isAnimeTheme: Boolean = false
 ) {
     // Clean, Simple Professional Presets (no heavy glassmorphism)
     AMOLED_BLACK_CYAN("AMOLED Black + Cyan", "Pure OLED black & crisp cyan", "Simple", isSimplePreset = true),
@@ -262,6 +271,20 @@ enum class AppTheme(
     DARK_GREY_ORANGE("Dark Grey + Orange", "Graphite slate & bold orange accent", "Simple", isSimplePreset = true),
     PURPLE_WHITE("Purple + White", "Clean royal purple & white daylight", "Light", isSimplePreset = true),
 
+    // Premium Glassmorphism Themes (translucent surfaces, glowing frosted borders, high contrast)
+    FROSTED_GLASS("Frosted Glass", "Translucent slate mist & crisp pearl rim", "Glass", isGlassTheme = true),
+    ARCTIC_GLASS("Arctic Glass", "Icy cyan frosted glass & polar sheen", "Glass", isGlassTheme = true),
+    PRISM_GLASS("Prism Glass", "Iridescent glass edge & magenta-cyan glow", "Glass", isGlassTheme = true),
+    OBSIDIAN_GLASS("Obsidian Glass", "Smoked dark glass & electric teal halo", "Glass", isGlassTheme = true),
+
+    // Anime-Inspired Atmospheric Themes (original palettes & lighting, zero copyrighted assets)
+    ANIME_NEON_CITY("Anime Neon City", "Midnight indigo & neon horizon lights", "Anime", isAnimeTheme = true),
+    CYBERPUNK_ANIME("Cyberpunk Anime", "Electric yellow, cyan & violet skyline", "Anime", isAnimeTheme = true),
+    SAKURA_PINK("Sakura Pink", "Twilight blossom pink & warm rose glow", "Anime", isAnimeTheme = true),
+    DARK_ANIME_NIGHT("Dark Anime Night", "Moonlit cobalt & silver-indigo drift", "Anime", isAnimeTheme = true),
+    ELECTRIC_BLUE_ANIME("Electric Blue Anime", "Storm sapphire & lightning cyan surge", "Anime", isAnimeTheme = true),
+    PURPLE_FANTASY_ANIME("Purple Fantasy Anime", "Royal amethyst & aurora orchid mist", "Anime", isAnimeTheme = true),
+
     // Existing Aura Player Signature Themes (default remains CYBERPUNK_NEON)
     CYBERPUNK_NEON("Cyberpunk Neon", "Electric cyan & magenta grid", "Cyber"),
     AURORA_GLOW("Aurora Glow", "Northern teal & emerald ribbons", "Aurora"),
@@ -269,7 +292,7 @@ enum class AppTheme(
     OCEAN_BLUE("Ocean Blue", "Abyssal sapphire & aqua tide", "Ocean"),
     PURPLE_GALAXY("Purple Galaxy", "Cosmic violet & stardust mist", "Galaxy"),
     SUNSET_GRADIENT("Sunset Gradient", "Amber horizon & coral dusk", "Sunset"),
-    EMERALD_GLASS("Emerald Glass", "Frosted jade & mint refraction", "Glass"),
+    EMERALD_GLASS("Emerald Glass", "Frosted jade & mint refraction", "Glass", isGlassTheme = true),
     CRIMSON_NEON("Crimson Neon", "Ruby laser & obsidian edge", "Crimson"),
     ARCTIC_FROST("Arctic Frost", "Glacier ice & crisp silver", "Frost"),
     MIDNIGHT_LUXURY("Midnight Luxury", "Champagne gold & velvet navy", "Luxury"),
@@ -284,20 +307,26 @@ enum class AppTheme(
         val simplePresets: List<AppTheme>
             get() = entries.filter { it.isSimplePreset }
 
+        val glassThemes: List<AppTheme>
+            get() = entries.filter { it.isGlassTheme }
+
+        val animeThemes: List<AppTheme>
+            get() = entries.filter { it.isAnimeTheme }
+
         val signatureThemes: List<AppTheme>
-            get() = entries.filter { !it.isSimplePreset }
+            get() = entries.filter { !it.isSimplePreset && !it.isGlassTheme && !it.isAnimeTheme }
 
         fun fromStoredName(stored: String?): AppTheme {
             if (stored.isNullOrBlank()) return CYBERPUNK_NEON
             entries.firstOrNull { it.name == stored }?.let { return it }
             // Graceful migration for legacy theme names from earlier versions
             return when (stored) {
-                "NEON_ANIME" -> CYBERPUNK_NEON
+                "NEON_ANIME" -> ANIME_NEON_CITY
                 "CYBER_NINJA" -> CRIMSON_NEON
-                "SAKURA_DREAM" -> ROSE_GOLD
+                "SAKURA_DREAM" -> SAKURA_PINK
                 "DARK_SHADOW" -> PURPLE_GALAXY
-                "GALAXY_ANIME" -> DEEP_SPACE
-                "ELECTRIC_AURA" -> OCEAN_BLUE
+                "GALAXY_ANIME" -> PURPLE_FANTASY_ANIME
+                "ELECTRIC_AURA" -> ELECTRIC_BLUE_ANIME
                 "CUSTOM" -> CUSTOM_PHOTO
                 else -> CYBERPUNK_NEON
             }

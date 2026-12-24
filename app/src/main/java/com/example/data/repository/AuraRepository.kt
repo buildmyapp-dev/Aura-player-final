@@ -358,7 +358,12 @@ class AuraRepository(private val context: Context) {
                     bitrate = null,
                     addedAt = addedMs,
                     isFavorite = previous?.isFavorite ?: false,
-                    lastPlayedPosition = previous?.lastPlayedPosition ?: 0L
+                    lastPlayedPosition = previous?.lastPlayedPosition ?: 0L,
+                    playCount = previous?.playCount ?: 0,
+                    lastPlayedAt = previous?.lastPlayedAt ?: 0L,
+                    introDetectedStartMs = previous?.introDetectedStartMs ?: -1L,
+                    introManualStartMs = previous?.introManualStartMs ?: -1L,
+                    introSkipDisabled = previous?.introSkipDisabled ?: false
                 )
             }
         }
@@ -481,7 +486,12 @@ class AuraRepository(private val context: Context) {
                     bitrate = resolutionLabel,
                     addedAt = addedMs,
                     isFavorite = previous?.isFavorite ?: false,
-                    lastPlayedPosition = previous?.lastPlayedPosition ?: 0L
+                    lastPlayedPosition = previous?.lastPlayedPosition ?: 0L,
+                    playCount = previous?.playCount ?: 0,
+                    lastPlayedAt = previous?.lastPlayedAt ?: 0L,
+                    introDetectedStartMs = previous?.introDetectedStartMs ?: -1L,
+                    introManualStartMs = previous?.introManualStartMs ?: -1L,
+                    introSkipDisabled = previous?.introSkipDisabled ?: false
                 )
             }
         }
@@ -1015,7 +1025,37 @@ class AuraRepository(private val context: Context) {
                 old.bitrate != new.bitrate ||
                 old.addedAt != new.addedAt ||
                 old.isFavorite != new.isFavorite ||
-                old.lastPlayedPosition != new.lastPlayedPosition
+                old.lastPlayedPosition != new.lastPlayedPosition ||
+                old.playCount != new.playCount ||
+                old.lastPlayedAt != new.lastPlayedAt ||
+                old.introDetectedStartMs != new.introDetectedStartMs ||
+                old.introManualStartMs != new.introManualStartMs ||
+                old.introSkipDisabled != new.introSkipDisabled
         }
     }
+
+    suspend fun recordTrackPlayed(id: String, playedAtMs: Long = System.currentTimeMillis()) =
+        withContext(Dispatchers.IO) {
+            mediaDao.updateLastPlayedAt(id, playedAtMs)
+        }
+
+    suspend fun incrementPlayCount(id: String, playedAtMs: Long = System.currentTimeMillis()) =
+        withContext(Dispatchers.IO) {
+            mediaDao.incrementPlayCount(id, playedAtMs)
+        }
+
+    suspend fun updateDetectedIntroStart(id: String, detectedMs: Long) =
+        withContext(Dispatchers.IO) {
+            mediaDao.updateDetectedIntroStart(id, detectedMs.coerceAtLeast(0L))
+        }
+
+    suspend fun updateManualIntroSetting(id: String, manualMs: Long, disabled: Boolean) =
+        withContext(Dispatchers.IO) {
+            mediaDao.updateManualIntroSetting(id, manualMs, disabled)
+        }
+
+    suspend fun resetIntroDetection(id: String) =
+        withContext(Dispatchers.IO) {
+            mediaDao.resetIntroDetection(id)
+        }
 }

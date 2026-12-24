@@ -1,8 +1,12 @@
 package com.example.ui.hisab
 
+import android.graphics.Bitmap
+import android.graphics.pdf.PdfRenderer
+import android.os.ParcelFileDescriptor
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -45,6 +49,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -56,12 +61,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.example.data.model.HisabTransactionEntity
 import com.example.data.preferences.AuraUiSettings
 import com.example.data.repository.AuraRepository
@@ -89,6 +102,7 @@ import com.example.ui.theme.VioletNeon
 import kotlinx.coroutines.launch
 import java.io.File
 import kotlin.math.abs
+import com.example.ui.theme.LocalAuraPalette
 
 @Composable
 fun HisabCustomerDetailScreen(
@@ -98,6 +112,7 @@ fun HisabCustomerDetailScreen(
     onBack: () -> Unit,
     onRequestNotificationPermission: (onResult: (Boolean) -> Unit) -> Unit
 ) {
+    val palette = LocalAuraPalette.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -111,12 +126,12 @@ fun HisabCustomerDetailScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(ObsidianBg)
+                .background(palette.bgBottom)
                 .statusBarsPadding(),
             contentAlignment = Alignment.Center
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("Customer not found", color = TextPrimary, fontWeight = FontWeight.Bold)
+                Text("Customer not found", color = palette.textPrimary, fontWeight = FontWeight.Bold)
                 Spacer(modifier = Modifier.height(10.dp))
                 Button(onClick = onBack) { Text("Back to My Hisab") }
             }
@@ -159,7 +174,7 @@ fun HisabCustomerDetailScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(ObsidianBg, Color(0xFF0A1120), ObsidianBg)))
+            .background(Brush.verticalGradient(listOf(palette.bgTop, palette.bgMid, palette.bgBottom)))
             .statusBarsPadding()
             .navigationBarsPadding()
     ) {
@@ -171,7 +186,7 @@ fun HisabCustomerDetailScreen(
             // Top Bar
             Surface(
                 shape = RoundedCornerShape(16.dp),
-                color = SurfaceElevated.copy(alpha = 0.92f),
+                color = palette.surfaceElevated.copy(alpha = 0.92f),
                 border = BorderStroke(1.dp, balColor.copy(alpha = 0.35f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -187,19 +202,24 @@ fun HisabCustomerDetailScreen(
                             onClick = onBack,
                             modifier = Modifier.testTag("hisab_detail_back_button")
                         ) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = TextPrimary)
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = palette.textPrimary)
                         }
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = customer.name,
-                                color = TextPrimary,
+                                color = palette.textPrimary,
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = "${customer.phone} • ${customer.category}",
+                                text = buildString {
+                                    append("${customer.phone} • ${customer.category}")
+                                    if (customer.referenceCode.isNotBlank()) {
+                                        append(" • Ref: ${customer.referenceCode}")
+                                    }
+                                },
                                 color = CyanBright,
                                 fontSize = 11.sp,
                                 maxLines = 1,
@@ -234,7 +254,7 @@ fun HisabCustomerDetailScreen(
                     Column {
                         Text(
                             text = HisabLedgerCalculator.balanceStatusLabel(summary.netBalancePaise),
-                            color = TextSecondary,
+                            color = palette.textSecondary,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -268,7 +288,7 @@ fun HisabCustomerDetailScreen(
                             customer.address.takeIf { it.isNotBlank() },
                             customer.notes.takeIf { it.isNotBlank() }
                         ).joinToString(" • "),
-                        color = TextTertiary,
+                        color = palette.textTertiary,
                         fontSize = 11.sp,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
@@ -352,7 +372,7 @@ fun HisabCustomerDetailScreen(
 
             Text(
                 text = "Transaction History (${transactions.size})",
-                color = TextSecondary,
+                color = palette.textSecondary,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(bottom = 8.dp)
@@ -398,7 +418,7 @@ fun HisabCustomerDetailScreen(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         text = tx.description.ifBlank { typeLabel },
-                                        color = TextPrimary,
+                                        color = palette.textPrimary,
                                         fontSize = 14.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         maxLines = 2,
@@ -407,7 +427,7 @@ fun HisabCustomerDetailScreen(
                                     Spacer(modifier = Modifier.height(2.dp))
                                     Text(
                                         text = HisabLedgerCalculator.formatDateTime(tx.timestamp),
-                                        color = TextTertiary,
+                                        color = palette.textTertiary,
                                         fontSize = 11.sp
                                     )
                                 }
@@ -431,15 +451,15 @@ fun HisabCustomerDetailScreen(
                                         onClick = { txMenuOpen = true },
                                         modifier = Modifier.size(40.dp)
                                     ) {
-                                        Icon(Icons.Default.MoreVert, contentDescription = "Entry options", tint = TextSecondary)
+                                        Icon(Icons.Default.MoreVert, contentDescription = "Entry options", tint = palette.textSecondary)
                                     }
                                     DropdownMenu(
                                         expanded = txMenuOpen,
                                         onDismissRequest = { txMenuOpen = false },
-                                        modifier = Modifier.background(SurfaceElevated)
+                                        modifier = Modifier.background(palette.surfaceElevated)
                                     ) {
                                         DropdownMenuItem(
-                                            text = { Text("Edit Entry", color = TextPrimary) },
+                                            text = { Text("Edit Entry", color = palette.textPrimary) },
                                             leadingIcon = { Icon(Icons.Default.Edit, null, tint = CyanNeon) },
                                             onClick = {
                                                 txMenuOpen = false
@@ -447,7 +467,7 @@ fun HisabCustomerDetailScreen(
                                             }
                                         )
                                         DropdownMenuItem(
-                                            text = { Text("Share Receipt", color = TextPrimary) },
+                                            text = { Text("Share Receipt", color = palette.textPrimary) },
                                             leadingIcon = { Icon(Icons.Default.Share, null, tint = EmeraldNeon) },
                                             onClick = {
                                                 txMenuOpen = false
@@ -593,17 +613,136 @@ fun HisabCustomerDetailScreen(
     }
 
     generatedPdfFile?.let { pdfFile ->
-        AlertDialog(
+        var renderedPages by remember(pdfFile.absolutePath) { mutableStateOf<List<ImageBitmap>>(emptyList()) }
+        var isRenderingPreview by remember(pdfFile.absolutePath) { mutableStateOf(true) }
+
+        LaunchedEffect(pdfFile.absolutePath) {
+            isRenderingPreview = true
+            renderedPages = withContext(Dispatchers.IO) {
+                val pages = mutableListOf<ImageBitmap>()
+                var pfd: ParcelFileDescriptor? = null
+                var renderer: PdfRenderer? = null
+                try {
+                    pfd = ParcelFileDescriptor.open(pdfFile, ParcelFileDescriptor.MODE_READ_ONLY)
+                    renderer = PdfRenderer(pfd)
+                    val maxPages = renderer.pageCount.coerceAtMost(10)
+                    for (i in 0 until maxPages) {
+                        renderer.openPage(i).use { page ->
+                            val scale = 2.0f
+                            val width = (page.width * scale).toInt().coerceIn(300, 1400)
+                            val height = (page.height * scale).toInt().coerceIn(400, 2000)
+                            val bmp = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+                            bmp.eraseColor(android.graphics.Color.WHITE)
+                            page.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                            pages.add(bmp.asImageBitmap())
+                        }
+                    }
+                } catch (_: Exception) {
+                    // Fallback gracefully to save/share controls if preview fails on an unusual device ROM
+                } finally {
+                    runCatching { renderer?.close() }
+                    runCatching { pfd?.close() }
+                }
+                pages
+            }
+            isRenderingPreview = false
+        }
+
+        Dialog(
             onDismissRequest = { generatedPdfFile = null },
-            containerColor = SurfaceElevated,
-            title = { Text("PDF Statement Ready", color = VioletNeon, fontWeight = FontWeight.Bold) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = "Generated offline statement for ${customer.name} (${pdfFile.name}).",
-                        color = TextSecondary,
-                        fontSize = 12.sp
-                    )
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = palette.surfaceElevated,
+                border = BorderStroke(1.dp, VioletNeon.copy(alpha = 0.45f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 22.dp)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Payment Statement Preview",
+                                color = VioletNeon,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                            Text(
+                                text = pdfFile.name,
+                                color = palette.textTertiary,
+                                fontSize = 10.sp,
+                                fontFamily = FontFamily.Monospace,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        TextButton(onClick = { generatedPdfFile = null }) {
+                            Text("Close", color = palette.textSecondary, fontWeight = FontWeight.Bold)
+                        }
+                    }
+
+                    // Scrollable rendered PDF page preview
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f, fill = false)
+                            .height(380.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color(0xFFE9EEF5)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        when {
+                            isRenderingPreview -> Text(
+                                text = "Rendering PDF preview…",
+                                color = Color(0xFF334155),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            renderedPages.isEmpty() -> Text(
+                                text = "Preview unavailable. Tap Save or Share below to open PDF.",
+                                color = Color(0xFF334155),
+                                fontSize = 12.sp,
+                                modifier = Modifier.padding(16.dp)
+                            )
+                            else -> LazyColumn(
+                                contentPadding = PaddingValues(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.fillMaxSize()
+                            ) {
+                                itemsIndexed(renderedPages) { idx, pageBitmap ->
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Image(
+                                            bitmap = pageBitmap,
+                                            contentDescription = "PDF Page ${idx + 1}",
+                                            contentScale = ContentScale.FillWidth,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clip(RoundedCornerShape(6.dp))
+                                                .background(Color.White)
+                                        )
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        Text(
+                                            text = "Page ${idx + 1} of ${renderedPages.size}",
+                                            color = Color(0xFF475569),
+                                            fontSize = 10.sp
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
                     Button(
                         onClick = {
                             scope.launch {
@@ -618,51 +757,52 @@ fun HisabCustomerDetailScreen(
                         Spacer(modifier = Modifier.width(6.dp))
                         Text("Save PDF to Device", fontWeight = FontWeight.Bold)
                     }
-                    Button(
-                        onClick = {
-                            HisabShareHelper.sharePdfViaWhatsApp(
-                                context,
-                                pdfFile,
-                                "Account Statement for ${customer.name} — Aura Player • My Hisab"
-                            )
-                        },
-                        colors = ButtonDefaults.buttonColors(containerColor = EmeraldNeon, contentColor = ObsidianBg),
-                        modifier = Modifier.fillMaxWidth()
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Icon(Icons.Default.Share, null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Share PDF via WhatsApp", fontWeight = FontWeight.Bold)
+                        Button(
+                            onClick = {
+                                HisabShareHelper.sharePdfViaWhatsApp(
+                                    context,
+                                    pdfFile,
+                                    "Payment Statement for ${customer.name}${if (customer.referenceCode.isNotBlank()) " (Ref: ${customer.referenceCode})" else ""} — Aura Player • My Hisab"
+                                )
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = EmeraldNeon, contentColor = ObsidianBg),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(Icons.Default.Share, null, modifier = Modifier.size(15.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("WhatsApp", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        }
+                        Button(
+                            onClick = {
+                                HisabShareHelper.shareFile(context, pdfFile, "application/pdf", "Share Payment Statement PDF")
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = BlueNeon, contentColor = Color.White),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(Icons.Default.Share, null, modifier = Modifier.size(15.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Share PDF", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        }
                     }
-                    Button(
-                        onClick = {
-                            HisabShareHelper.shareFile(context, pdfFile, "application/pdf", "Share Statement PDF")
-                        },
-                        colors = ButtonDefaults.buttonColors(containerColor = BlueNeon, contentColor = Color.White),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Icon(Icons.Default.Share, null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Share PDF (Any App)", fontWeight = FontWeight.Bold)
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { generatedPdfFile = null }) {
-                    Text("Close", color = TextSecondary)
                 }
             }
-        )
+        }
     }
 
     deleteTargetTx?.let { tx ->
         AlertDialog(
             onDismissRequest = { deleteTargetTx = null },
-            containerColor = SurfaceElevated,
-            title = { Text("Delete Transaction?", color = TextPrimary, fontWeight = FontWeight.Bold) },
+            containerColor = palette.surfaceElevated,
+            title = { Text("Delete Transaction?", color = palette.textPrimary, fontWeight = FontWeight.Bold) },
             text = {
                 Text(
                     "Remove this ${HisabLedgerCalculator.formatRupees(tx.amountPaise)} entry? Balance will be recalculated immediately.",
-                    color = TextSecondary,
+                    color = palette.textSecondary,
                     fontSize = 13.sp
                 )
             },
@@ -680,7 +820,7 @@ fun HisabCustomerDetailScreen(
             },
             dismissButton = {
                 TextButton(onClick = { deleteTargetTx = null }) {
-                    Text("Cancel", color = TextSecondary)
+                    Text("Cancel", color = palette.textSecondary)
                 }
             }
         )
@@ -696,6 +836,7 @@ private fun DetailChipButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val palette = LocalAuraPalette.current
     Surface(
         shape = RoundedCornerShape(10.dp),
         color = accent.copy(alpha = 0.16f),
@@ -713,7 +854,7 @@ private fun DetailChipButton(
         ) {
             Icon(icon, contentDescription = label, tint = accent, modifier = Modifier.size(15.dp))
             Spacer(modifier = Modifier.width(5.dp))
-            Text(label, color = TextPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Text(label, color = palette.textPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
         }
     }
 }

@@ -71,7 +71,10 @@ data class AuraUiSettings(
     val customBgScaleMode: String = "FILL", // "FILL", "FIT", "CENTER"
     val customBgOffsetX: Float = 0.5f,
     val customBgOffsetY: Float = 0.5f,
-    val customBgRevision: Long = 0L
+    val customBgRevision: Long = 0L,
+    val customBgImageOpacity: Float = 1.0f,
+    val customBgBlurRadiusDp: Float = 0f,
+    val smartIntroSkipEnabled: Boolean = false
 )
 
 /**
@@ -115,12 +118,15 @@ class AuraPreferencesManager(context: Context) {
             customBgScaleMode = sanitizeCustomBgScaleMode(prefs.getString(KEY_CUSTOM_BG_SCALE, "FILL")),
             customBgOffsetX = prefs.getFloat(KEY_CUSTOM_BG_OFFSET_X, 0.5f).coerceIn(0f, 1f),
             customBgOffsetY = prefs.getFloat(KEY_CUSTOM_BG_OFFSET_Y, 0.5f).coerceIn(0f, 1f),
-            customBgRevision = prefs.getLong(KEY_CUSTOM_BG_REVISION, 0L)
+            customBgRevision = prefs.getLong(KEY_CUSTOM_BG_REVISION, 0L),
+            customBgImageOpacity = prefs.getFloat(KEY_CUSTOM_BG_IMAGE_OPACITY, 1.0f).coerceIn(0.15f, 1.0f),
+            customBgBlurRadiusDp = prefs.getFloat(KEY_CUSTOM_BG_BLUR_DP, 0f).coerceIn(0f, 24f),
+            smartIntroSkipEnabled = prefs.getBoolean(KEY_SMART_INTRO_SKIP, false)
         )
     }
 
     private fun sanitizeMusicSortOrder(raw: String?): String = when (raw) {
-        "name", "name_desc", "date", "folder" -> raw
+        "name", "name_desc", "date", "folder", "recent_played", "most_played", "duration" -> raw
         else -> "name"
     }
 
@@ -243,6 +249,11 @@ class AuraPreferencesManager(context: Context) {
         _settings.update { it.copy(musicSortOrder = safe) }
     }
 
+    fun setSmartIntroSkipEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_SMART_INTRO_SKIP, enabled).apply()
+        _settings.update { it.copy(smartIntroSkipEnabled = enabled) }
+    }
+
     fun setCustomBgImagePath(path: String?) {
         val nextRev = _settings.value.customBgRevision + 1L
         val clean = path?.takeIf { it.isNotBlank() }
@@ -256,6 +267,18 @@ class AuraPreferencesManager(context: Context) {
         val clamped = if (opacity.isNaN()) 0.55f else opacity.coerceIn(0f, 0.85f)
         prefs.edit().putFloat(KEY_CUSTOM_BG_DIM, clamped).apply()
         _settings.update { it.copy(customBgDimOpacity = clamped) }
+    }
+
+    fun setCustomBgImageOpacity(opacity: Float) {
+        val clamped = if (opacity.isNaN()) 1.0f else opacity.coerceIn(0.15f, 1.0f)
+        prefs.edit().putFloat(KEY_CUSTOM_BG_IMAGE_OPACITY, clamped).apply()
+        _settings.update { it.copy(customBgImageOpacity = clamped) }
+    }
+
+    fun setCustomBgBlurRadiusDp(radiusDp: Float) {
+        val clamped = if (radiusDp.isNaN()) 0f else radiusDp.coerceIn(0f, 24f)
+        prefs.edit().putFloat(KEY_CUSTOM_BG_BLUR_DP, clamped).apply()
+        _settings.update { it.copy(customBgBlurRadiusDp = clamped) }
     }
 
     fun setCustomBgScaleMode(mode: String) {
@@ -329,6 +352,9 @@ class AuraPreferencesManager(context: Context) {
             put("customBgScaleMode", s.customBgScaleMode)
             put("customBgOffsetX", s.customBgOffsetX.toDouble())
             put("customBgOffsetY", s.customBgOffsetY.toDouble())
+            put("customBgImageOpacity", s.customBgImageOpacity.toDouble())
+            put("customBgBlurRadiusDp", s.customBgBlurRadiusDp.toDouble())
+            put("smartIntroSkipEnabled", s.smartIntroSkipEnabled)
         }
     }
 
@@ -360,6 +386,9 @@ class AuraPreferencesManager(context: Context) {
                 obj.optDouble("customBgOffsetY", _settings.value.customBgOffsetY.toDouble()).toFloat()
             )
         }
+        if (obj.has("customBgImageOpacity")) setCustomBgImageOpacity(obj.optDouble("customBgImageOpacity", 1.0).toFloat())
+        if (obj.has("customBgBlurRadiusDp")) setCustomBgBlurRadiusDp(obj.optDouble("customBgBlurRadiusDp", 0.0).toFloat())
+        if (obj.has("smartIntroSkipEnabled")) setSmartIntroSkipEnabled(obj.optBoolean("smartIntroSkipEnabled", false))
     }
 
     fun saveBubblePosition(xFraction: Float, yFraction: Float) {
@@ -452,6 +481,9 @@ class AuraPreferencesManager(context: Context) {
         private const val KEY_CUSTOM_BG_OFFSET_X = "custom_bg_offset_x"
         private const val KEY_CUSTOM_BG_OFFSET_Y = "custom_bg_offset_y"
         private const val KEY_CUSTOM_BG_REVISION = "custom_bg_revision"
+        private const val KEY_CUSTOM_BG_IMAGE_OPACITY = "custom_bg_image_opacity"
+        private const val KEY_CUSTOM_BG_BLUR_DP = "custom_bg_blur_radius_dp"
+        private const val KEY_SMART_INTRO_SKIP = "smart_intro_skip_enabled"
 
         private const val KEY_DRAFT_PRESENT = "note_draft_present"
         private const val KEY_DRAFT_NOTE_ID = "note_draft_note_id"

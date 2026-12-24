@@ -14,8 +14,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import android.os.Build
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -46,7 +49,9 @@ fun ThemeBackdrop(
     customBgScaleMode: String = "FILL",
     customBgOffsetX: Float = 0.5f,
     customBgOffsetY: Float = 0.5f,
-    customBgRevision: Long = 0L
+    customBgRevision: Long = 0L,
+    customBgImageOpacity: Float = CustomBackgroundStorage.DEFAULT_IMAGE_OPACITY,
+    customBgBlurRadiusDp: Float = CustomBackgroundStorage.DEFAULT_BLUR_RADIUS_DP
 ) {
     val palette = AuraThemePalettes.paletteFor(theme)
 
@@ -61,6 +66,8 @@ fun ThemeBackdrop(
             }
         }
         val clampedDim = CustomBackgroundStorage.clampDimOpacity(customBgDimOpacity)
+        val clampedImageOpacity = CustomBackgroundStorage.clampImageOpacity(customBgImageOpacity)
+        val clampedBlur = CustomBackgroundStorage.clampBlurRadiusDp(customBgBlurRadiusDp)
         val clampedX = CustomBackgroundStorage.clampOffset(customBgOffsetX)
         val clampedY = CustomBackgroundStorage.clampOffset(customBgOffsetY)
         val contentScale = when (CustomBgScaleMode.fromStored(customBgScaleMode)) {
@@ -82,13 +89,32 @@ fun ThemeBackdrop(
         ) {
             val loaded = customBitmap
             if (loaded != null) {
+                val imageModifier = Modifier
+                    .fillMaxSize()
+                    .alpha(clampedImageOpacity)
+                    .then(
+                        if (clampedBlur > 0f && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                            Modifier.blur(clampedBlur.dp)
+                        } else {
+                            Modifier
+                        }
+                    )
                 Image(
                     bitmap = loaded,
                     contentDescription = "Custom background photo",
                     contentScale = contentScale,
                     alignment = alignment,
-                    modifier = Modifier.fillMaxSize()
+                    modifier = imageModifier
                 )
+                // Soft fallback haze on Android <12 when user requests blur
+                if (clampedBlur > 0f && Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+                    val fallbackAlpha = (clampedBlur / CustomBackgroundStorage.MAX_BLUR_RADIUS_DP) * 0.28f
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(palette.bgMid.copy(alpha = fallbackAlpha))
+                    )
+                }
                 if (clampedDim > 0f) {
                     Box(
                         modifier = Modifier
@@ -465,6 +491,150 @@ fun ThemeBackdrop(
                     drawCircle(
                         color = palette.tertiaryAccent.copy(alpha = twinkle),
                         radius = (1.5f + (s % 2)).dp.toPx(),
+                        center = Offset(sx, sy)
+                    )
+                }
+            }
+
+            AppTheme.FROSTED_GLASS,
+            AppTheme.ARCTIC_GLASS,
+            AppTheme.PRISM_GLASS,
+            AppTheme.OBSIDIAN_GLASS -> {
+                // Soft glassmorphism caustic orbs & diagonal specular sheen
+                val orb1X = w * 0.20f + cos(phase) * 18.dp.toPx()
+                val orb1Y = h * 0.22f + sin(phase) * 14.dp.toPx()
+                val orb2X = w * 0.82f + sin(phase) * 20.dp.toPx()
+                val orb2Y = h * 0.62f + cos(phase) * 16.dp.toPx()
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        listOf(palette.primaryAccent.copy(alpha = 0.22f), Color.Transparent),
+                        center = Offset(orb1X, orb1Y),
+                        radius = w * 0.62f
+                    ),
+                    radius = w * 0.62f,
+                    center = Offset(orb1X, orb1Y)
+                )
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        listOf(palette.secondaryAccent.copy(alpha = 0.18f), Color.Transparent),
+                        center = Offset(orb2X, orb2Y),
+                        radius = w * 0.56f
+                    ),
+                    radius = w * 0.56f,
+                    center = Offset(orb2X, orb2Y)
+                )
+                drawLine(
+                    brush = Brush.linearGradient(
+                        listOf(Color.Transparent, palette.tertiaryAccent.copy(alpha = 0.14f), Color.Transparent),
+                        start = Offset(0f, h * 0.15f),
+                        end = Offset(w, h * 0.52f)
+                    ),
+                    start = Offset(0f, h * 0.15f),
+                    end = Offset(w, h * 0.52f),
+                    strokeWidth = 72.dp.toPx()
+                )
+            }
+
+            AppTheme.ANIME_NEON_CITY,
+            AppTheme.CYBERPUNK_ANIME -> {
+                // Atmospheric twilight skyline glow + perspective neon horizon beam (original geometric art)
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        listOf(
+                            Color.Transparent,
+                            palette.secondaryAccent.copy(alpha = 0.14f),
+                            palette.primaryAccent.copy(alpha = 0.12f),
+                            Color.Transparent
+                        ),
+                        startY = h * 0.35f,
+                        endY = h * 0.92f
+                    )
+                )
+                val barCount = 9
+                val barW = w / barCount
+                for (i in 0 until barCount) {
+                    val heightFrac = 0.12f + ((i * 37 + 13) % 10) * 0.024f
+                    val topY = h - h * heightFrac
+                    drawRect(
+                        color = palette.primaryAccent.copy(alpha = 0.055f),
+                        topLeft = Offset(i * barW + 3.dp.toPx(), topY),
+                        size = androidx.compose.ui.geometry.Size(barW - 6.dp.toPx(), h * heightFrac)
+                    )
+                    drawLine(
+                        color = (if (i % 2 == 0) palette.primaryAccent else palette.secondaryAccent).copy(alpha = 0.22f),
+                        start = Offset(i * barW + 3.dp.toPx(), topY),
+                        end = Offset((i + 1) * barW - 3.dp.toPx(), topY),
+                        strokeWidth = 1.5.dp.toPx()
+                    )
+                }
+                for (s in 0 until 12) {
+                    val sx = ((s * 73 + 19) % 100) / 100f * w
+                    val sy = ((s * 41 + 11) % 45) / 100f * h
+                    val alpha = 0.10f + 0.14f * ((sin(phase * 1.5f + s) + 1f) / 2f)
+                    drawCircle(
+                        color = palette.tertiaryAccent.copy(alpha = alpha),
+                        radius = (1.3f + (s % 2)).dp.toPx(),
+                        center = Offset(sx, sy)
+                    )
+                }
+            }
+
+            AppTheme.SAKURA_PINK -> {
+                // Soft blossom bokeh & floating petal silhouettes over light daylight sakura gradient
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        listOf(palette.secondaryAccent.copy(alpha = 0.16f), Color.Transparent),
+                        center = Offset(w * 0.80f, h * 0.18f),
+                        radius = w * 0.58f
+                    ),
+                    radius = w * 0.58f,
+                    center = Offset(w * 0.80f, h * 0.18f)
+                )
+                for (p in 0 until 11) {
+                    val driftX = (sin(phase + p * 0.9f) * 14.dp.toPx())
+                    val driftY = (cos(phase * 0.8f + p * 0.7f) * 12.dp.toPx())
+                    val px = ((p * 61 + 13) % 100) / 100f * w + driftX
+                    val py = ((p * 47 + 9) % 88) / 100f * h + driftY
+                    drawCircle(
+                        color = palette.secondaryAccent.copy(alpha = 0.13f + (p % 3) * 0.03f),
+                        radius = (4.5f + (p % 3) * 2.5f).dp.toPx(),
+                        center = Offset(px, py)
+                    )
+                }
+            }
+
+            AppTheme.DARK_ANIME_NIGHT,
+            AppTheme.ELECTRIC_BLUE_ANIME,
+            AppTheme.PURPLE_FANTASY_ANIME -> {
+                // Moonlit atmospheric glow & diagonal aurora shimmer
+                val glowX = w * 0.76f + cos(phase * 0.7f) * 10.dp.toPx()
+                val glowY = h * 0.20f + sin(phase * 0.7f) * 8.dp.toPx()
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        listOf(
+                            palette.primaryAccent.copy(alpha = 0.22f),
+                            palette.secondaryAccent.copy(alpha = 0.10f),
+                            Color.Transparent
+                        ),
+                        center = Offset(glowX, glowY),
+                        radius = w * 0.54f
+                    ),
+                    radius = w * 0.54f,
+                    center = Offset(glowX, glowY)
+                )
+                drawCircle(
+                    color = palette.tertiaryAccent.copy(alpha = 0.12f),
+                    radius = 28.dp.toPx(),
+                    center = Offset(glowX, glowY),
+                    style = Stroke(width = 1.2.dp.toPx())
+                )
+                for (s in 0 until 16) {
+                    val sx = ((s * 67 + 23) % 100) / 100f * w
+                    val sy = ((s * 39 + 13) % 72) / 100f * h
+                    val twinkle = 0.11f + 0.16f * ((sin(phase * 1.8f + s) + 1f) / 2f)
+                    drawCircle(
+                        color = palette.tertiaryAccent.copy(alpha = twinkle),
+                        radius = (1.2f + (s % 2) * 0.9f).dp.toPx(),
                         center = Offset(sx, sy)
                     )
                 }

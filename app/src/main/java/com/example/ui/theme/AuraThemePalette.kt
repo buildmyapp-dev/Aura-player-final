@@ -24,7 +24,14 @@ data class AuraPalette(
     val divider: Color = borderSubtle,
     val error: Color = RoseNeon,
     val success: Color = EmeraldNeon,
-    val isLight: Boolean = false
+    val isLight: Boolean = false,
+    val iconColor: Color = textPrimary,
+    val miniPlayerBg: Color = surfaceElevated,
+    val miniPlayerBorder: Color = primaryAccent,
+    val navSelectedBg: Color = primaryAccent.copy(alpha = 0.16f),
+    val dialogBg: Color = surfaceElevated,
+    val isGlass: Boolean = false,
+    val glassAlpha: Float = 0.94f
 )
 
 object AuraThemePalettes {
@@ -89,9 +96,9 @@ object AuraThemePalettes {
             bgBottom = Color(0xFFFEF3E7),
             surface = Color(0xFFFFFFFF),
             surfaceElevated = Color(0xFFFFF7ED),
-            primaryAccent = Color(0xFFEA580C),
-            secondaryAccent = Color(0xFFF97316),
-            tertiaryAccent = Color(0xFFC2410C),
+            primaryAccent = Color(0xFFC2410C),
+            secondaryAccent = Color(0xFFEA580C),
+            tertiaryAccent = Color(0xFF9A3412),
             borderSubtle = Color(0xFFFED7AA),
             textPrimary = Color(0xFF1C1917),
             textSecondary = Color(0xFF57534E),
@@ -149,6 +156,218 @@ object AuraThemePalettes {
             textTertiary = Color(0xFF6B7280),
             onAccent = Color(0xFFFFFFFF),
             isLight = true
+        )
+
+        // ============================================================
+        // 4 PREMIUM GLASSMORPHISM THEMES (Translucent surfaces, high contrast)
+        // ============================================================
+        AppTheme.FROSTED_GLASS -> AuraPalette(
+            bgTop = Color(0xFF0E1726),
+            bgMid = Color(0xFF16243A),
+            bgBottom = Color(0xFF0B1320),
+            surface = Color(0xCC1E2F47),
+            surfaceElevated = Color(0xDE273B57),
+            primaryAccent = Color(0xFF7DD3FC),
+            secondaryAccent = Color(0xFFC4B5FD),
+            tertiaryAccent = Color(0xFF67E8F9),
+            borderSubtle = Color(0x66CBD5E1),
+            textPrimary = Color(0xFFF8FAFC),
+            textSecondary = Color(0xFFCBD5E1),
+            textTertiary = Color(0xFF94A3B8),
+            onAccent = Color(0xFF061524),
+            cardBg = Color(0xBC1B2B42),
+            miniPlayerBg = Color(0xD820324D),
+            miniPlayerBorder = Color(0xFF7DD3FC),
+            dialogBg = Color(0xF21D2E47),
+            isLight = false,
+            isGlass = true,
+            glassAlpha = 0.80f
+        )
+
+        AppTheme.ARCTIC_GLASS -> AuraPalette(
+            bgTop = Color(0xFF061A28),
+            bgMid = Color(0xFF0B2C42),
+            bgBottom = Color(0xFF051520),
+            surface = Color(0xC80F334B),
+            surfaceElevated = Color(0xDC16425E),
+            primaryAccent = Color(0xFF22D3EE),
+            secondaryAccent = Color(0xFF38BDF8),
+            tertiaryAccent = Color(0xFFA5F3FC),
+            borderSubtle = Color(0x6B67E8F9),
+            textPrimary = Color(0xFFF0FDFF),
+            textSecondary = Color(0xFFBAE6FD),
+            textTertiary = Color(0xFF7DD3FC),
+            onAccent = Color(0xFF041722),
+            cardBg = Color(0xB80E2E44),
+            miniPlayerBg = Color(0xD6113954),
+            miniPlayerBorder = Color(0xFF22D3EE),
+            dialogBg = Color(0xF2103650),
+            isLight = false,
+            isGlass = true,
+            glassAlpha = 0.78f
+        )
+
+        AppTheme.PRISM_GLASS -> AuraPalette(
+            bgTop = Color(0xFF120B24),
+            bgMid = Color(0xFF1F133A),
+            bgBottom = Color(0xFF0C0A1E),
+            surface = Color(0xC8241942),
+            surfaceElevated = Color(0xDE302257),
+            primaryAccent = Color(0xFF67E8F9),
+            secondaryAccent = Color(0xFFF0ABFC),
+            tertiaryAccent = Color(0xFF818CF8),
+            borderSubtle = Color(0x6EE879F9),
+            textPrimary = Color(0xFFFAF5FF),
+            textSecondary = Color(0xFFD8B4FE),
+            textTertiary = Color(0xFFA78BFA),
+            onAccent = Color(0xFF120826),
+            cardBg = Color(0xBC22163E),
+            miniPlayerBg = Color(0xD8291B4C),
+            miniPlayerBorder = Color(0xFF67E8F9),
+            dialogBg = Color(0xF2271949),
+            isLight = false,
+            isGlass = true,
+            glassAlpha = 0.79f
+        )
+
+        AppTheme.OBSIDIAN_GLASS -> AuraPalette(
+            bgTop = Color(0xFF05070A),
+            bgMid = Color(0xFF0A0F16),
+            bgBottom = Color(0xFF040608),
+            surface = Color(0xCC121922),
+            surfaceElevated = Color(0xDE192330),
+            primaryAccent = Color(0xFF2DD4BF),
+            secondaryAccent = Color(0xFF22D3EE),
+            tertiaryAccent = Color(0xFF94A3B8),
+            borderSubtle = Color(0x5E2DD4BF),
+            textPrimary = Color(0xFFF1F5F9),
+            textSecondary = Color(0xFFB3C2D1),
+            textTertiary = Color(0xFF7D8FA3),
+            onAccent = Color(0xFF041716),
+            cardBg = Color(0xC2101720),
+            miniPlayerBg = Color(0xDA141D28),
+            miniPlayerBorder = Color(0xFF2DD4BF),
+            dialogBg = Color(0xF4141D29),
+            isLight = false,
+            isGlass = true,
+            glassAlpha = 0.82f
+        )
+
+        // ============================================================
+        // 6 ANIME-INSPIRED ATMOSPHERIC THEMES (Original art direction)
+        // ============================================================
+        AppTheme.ANIME_NEON_CITY -> AuraPalette(
+            bgTop = Color(0xFF0A0C24),
+            bgMid = Color(0xFF17133B),
+            bgBottom = Color(0xFF07091C),
+            surface = Color(0xFF131533),
+            surfaceElevated = Color(0xFF1C204A),
+            primaryAccent = Color(0xFF22D3EE),
+            secondaryAccent = Color(0xFFF472B6),
+            tertiaryAccent = Color(0xFFA78BFA),
+            borderSubtle = Color(0xFF313670),
+            textPrimary = Color(0xFFF8FAFC),
+            textSecondary = Color(0xFFC4B5FD),
+            textTertiary = Color(0xFF8B93C2),
+            onAccent = Color(0xFF07131E),
+            miniPlayerBg = Color(0xFF161A3D),
+            miniPlayerBorder = Color(0xFF22D3EE),
+            isLight = false
+        )
+
+        AppTheme.CYBERPUNK_ANIME -> AuraPalette(
+            bgTop = Color(0xFF0D0819),
+            bgMid = Color(0xFF1B0E2E),
+            bgBottom = Color(0xFF080510),
+            surface = Color(0xFF160E26),
+            surfaceElevated = Color(0xFF22163B),
+            primaryAccent = Color(0xFFFACC15),
+            secondaryAccent = Color(0xFF22D3EE),
+            tertiaryAccent = Color(0xFFF43F5E),
+            borderSubtle = Color(0xFF3F2863),
+            textPrimary = Color(0xFFFEFCE8),
+            textSecondary = Color(0xFFD6C8F0),
+            textTertiary = Color(0xFF9F8CC2),
+            onAccent = Color(0xFF1A1402),
+            miniPlayerBg = Color(0xFF1C1230),
+            miniPlayerBorder = Color(0xFF22D3EE),
+            isLight = false
+        )
+
+        AppTheme.SAKURA_PINK -> AuraPalette(
+            bgTop = Color(0xFFFFF5F7),
+            bgMid = Color(0xFFFCE7F3),
+            bgBottom = Color(0xFFFDF2F8),
+            surface = Color(0xFFFFFFFF),
+            surfaceElevated = Color(0xFFFFF1F6),
+            primaryAccent = Color(0xFFBE185D),
+            secondaryAccent = Color(0xFFEC4899),
+            tertiaryAccent = Color(0xFFF472B6),
+            borderSubtle = Color(0xFFFBCFE8),
+            textPrimary = Color(0xFF3B0A24),
+            textSecondary = Color(0xFF702447),
+            textTertiary = Color(0xFF9D4E72),
+            onAccent = Color(0xFFFFFFFF),
+            miniPlayerBg = Color(0xFFFFFFFF),
+            miniPlayerBorder = Color(0xFFDB2777),
+            isLight = true
+        )
+
+        AppTheme.DARK_ANIME_NIGHT -> AuraPalette(
+            bgTop = Color(0xFF050A18),
+            bgMid = Color(0xFF0C1833),
+            bgBottom = Color(0xFF040712),
+            surface = Color(0xFF0C152B),
+            surfaceElevated = Color(0xFF142244),
+            primaryAccent = Color(0xFF93C5FD),
+            secondaryAccent = Color(0xFF818CF8),
+            tertiaryAccent = Color(0xFFE2E8F0),
+            borderSubtle = Color(0xFF24396B),
+            textPrimary = Color(0xFFF1F5F9),
+            textSecondary = Color(0xFFBDD0EA),
+            textTertiary = Color(0xFF829CC2),
+            onAccent = Color(0xFF071326),
+            miniPlayerBg = Color(0xFF101D3B),
+            miniPlayerBorder = Color(0xFF93C5FD),
+            isLight = false
+        )
+
+        AppTheme.ELECTRIC_BLUE_ANIME -> AuraPalette(
+            bgTop = Color(0xFF020C21),
+            bgMid = Color(0xFF061E4A),
+            bgBottom = Color(0xFF020817),
+            surface = Color(0xFF081B3E),
+            surfaceElevated = Color(0xFF0E2A5C),
+            primaryAccent = Color(0xFF38BDF8),
+            secondaryAccent = Color(0xFF06B6D4),
+            tertiaryAccent = Color(0xFF60A5FA),
+            borderSubtle = Color(0xFF1C4A8A),
+            textPrimary = Color(0xFFF0F9FF),
+            textSecondary = Color(0xFFBAE6FD),
+            textTertiary = Color(0xFF7CB4DE),
+            onAccent = Color(0xFF041426),
+            miniPlayerBg = Color(0xFF0A2350),
+            miniPlayerBorder = Color(0xFF38BDF8),
+            isLight = false
+        )
+
+        AppTheme.PURPLE_FANTASY_ANIME -> AuraPalette(
+            bgTop = Color(0xFF110624),
+            bgMid = Color(0xFF220C42),
+            bgBottom = Color(0xFF0A0418),
+            surface = Color(0xFF1A0D33),
+            surfaceElevated = Color(0xFF27144A),
+            primaryAccent = Color(0xFFC084FC),
+            secondaryAccent = Color(0xFFF472B6),
+            tertiaryAccent = Color(0xFF67E8F9),
+            borderSubtle = Color(0xFF422473),
+            textPrimary = Color(0xFFFAF5FF),
+            textSecondary = Color(0xFFDDD6FE),
+            textTertiary = Color(0xFFA690D9),
+            onAccent = Color(0xFF19072E),
+            miniPlayerBg = Color(0xFF20103D),
+            miniPlayerBorder = Color(0xFFC084FC),
+            isLight = false
         )
 
         // ============================================================
@@ -230,12 +449,18 @@ object AuraThemePalettes {
             bgTop = Color(0xFF04140F),
             bgMid = Color(0xFF08261D),
             bgBottom = Color(0xFF030D0A),
-            surface = Color(0xFF0A1F18),
-            surfaceElevated = Color(0xFF103025),
+            surface = Color(0xCC0A221B),
+            surfaceElevated = Color(0xDE11362A),
             primaryAccent = Color(0xFF10B981),
             secondaryAccent = Color(0xFF34D399),
             tertiaryAccent = Color(0xFF2DD4BF),
-            borderSubtle = Color(0xFF1C4739)
+            borderSubtle = Color(0x6634D399),
+            cardBg = Color(0xBF0A1F18),
+            miniPlayerBg = Color(0xD80E2B22),
+            miniPlayerBorder = Color(0xFF34D399),
+            dialogBg = Color(0xF20D2A21),
+            isGlass = true,
+            glassAlpha = 0.80f
         )
 
         AppTheme.CRIMSON_NEON -> AuraPalette(

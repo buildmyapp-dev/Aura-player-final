@@ -44,6 +44,11 @@ fun MyApplicationTheme(
     val divider by animateColorAsState(target.divider, animSpec, label = "divider")
     val errorColor by animateColorAsState(target.error, animSpec, label = "errorColor")
     val successColor by animateColorAsState(target.success, animSpec, label = "successColor")
+    val iconColor by animateColorAsState(target.iconColor, animSpec, label = "iconColor")
+    val miniPlayerBg by animateColorAsState(target.miniPlayerBg, animSpec, label = "miniPlayerBg")
+    val miniPlayerBorder by animateColorAsState(target.miniPlayerBorder, animSpec, label = "miniPlayerBorder")
+    val navSelectedBg by animateColorAsState(target.navSelectedBg, animSpec, label = "navSelectedBg")
+    val dialogBg by animateColorAsState(target.dialogBg, animSpec, label = "dialogBg")
 
     val animatedPalette = AuraPalette(
         bgTop = bgTop,
@@ -63,7 +68,14 @@ fun MyApplicationTheme(
         divider = divider,
         error = errorColor,
         success = successColor,
-        isLight = target.isLight
+        isLight = target.isLight,
+        iconColor = iconColor,
+        miniPlayerBg = miniPlayerBg,
+        miniPlayerBorder = miniPlayerBorder,
+        navSelectedBg = navSelectedBg,
+        dialogBg = dialogBg,
+        isGlass = target.isGlass,
+        glassAlpha = target.glassAlpha
     )
 
     val colorScheme = if (target.isLight) {

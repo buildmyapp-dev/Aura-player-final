@@ -38,6 +38,7 @@ import com.example.ui.theme.SurfaceDark
 import com.example.ui.theme.VioletNeon
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.example.ui.theme.LocalAuraPalette
 
 private object VideoThumbnailCache {
     // 10 MB memory cap to prevent OOM while keeping scrolling smooth.
@@ -118,6 +119,7 @@ fun VideoThumbnailView(
     cornerRadius: Dp = 12.dp,
     showPlayOverlay: Boolean = true
 ) {
+    val palette = LocalAuraPalette.current
     val context = LocalContext.current
     var bitmap by remember(uriString) { mutableStateOf(VideoThumbnailCache.get(uriString)) }
 
@@ -133,7 +135,7 @@ fun VideoThumbnailView(
             .background(
                 Brush.linearGradient(
                     listOf(
-                        SurfaceDark,
+                        palette.surface,
                         BlueNeon.copy(alpha = 0.25f),
                         VioletNeon.copy(alpha = 0.25f)
                     )

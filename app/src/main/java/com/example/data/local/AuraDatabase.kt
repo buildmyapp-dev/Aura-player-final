@@ -59,6 +59,21 @@ interface MediaDao {
 
     @Query("DELETE FROM media_items WHERE id LIKE 'sample-%' OR uri LIKE 'asset://%' OR id LIKE 'recorded-%'")
     suspend fun deleteSampleAndLegacyCameraMedia()
+
+    @Query("UPDATE media_items SET lastPlayedAt = :playedAtMs WHERE id = :id")
+    suspend fun updateLastPlayedAt(id: String, playedAtMs: Long)
+
+    @Query("UPDATE media_items SET playCount = playCount + 1, lastPlayedAt = :playedAtMs WHERE id = :id")
+    suspend fun incrementPlayCount(id: String, playedAtMs: Long)
+
+    @Query("UPDATE media_items SET introDetectedStartMs = :detectedMs WHERE id = :id")
+    suspend fun updateDetectedIntroStart(id: String, detectedMs: Long)
+
+    @Query("UPDATE media_items SET introManualStartMs = :manualMs, introSkipDisabled = :disabled WHERE id = :id")
+    suspend fun updateManualIntroSetting(id: String, manualMs: Long, disabled: Boolean)
+
+    @Query("UPDATE media_items SET introDetectedStartMs = -1, introManualStartMs = -1, introSkipDisabled = 0 WHERE id = :id")
+    suspend fun resetIntroDetection(id: String)
 }
 
 @Dao
@@ -226,7 +241,7 @@ interface HisabDao {
         HisabTransactionEntity::class,
         HisabReminderEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = false
 )
 abstract class AuraDatabase : RoomDatabase() {
@@ -359,6 +374,18 @@ abstract class AuraDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `media_items` ADD COLUMN `playCount` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `media_items` ADD COLUMN `lastPlayedAt` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `media_items` ADD COLUMN `introDetectedStartMs` INTEGER NOT NULL DEFAULT -1")
+                db.execSQL("ALTER TABLE `media_items` ADD COLUMN `introManualStartMs` INTEGER NOT NULL DEFAULT -1")
+                db.execSQL("ALTER TABLE `media_items` ADD COLUMN `introSkipDisabled` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `hisab_customers` ADD COLUMN `referenceCode` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `hisab_reminders` ADD COLUMN `referenceCode` TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
         fun getDatabase(context: Context): AuraDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -366,7 +393,7 @@ abstract class AuraDatabase : RoomDatabase() {
                     AuraDatabase::class.java,
                     "aura_player.db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                     .build()
                 INSTANCE = instance
                 instance

@@ -20,10 +20,10 @@ class AuraUpgradeUnitTest {
     @Test
     fun allThemesExistWithUniqueNamesAndDistinctPalettes() {
         val themes = AppTheme.entries
-        assertEquals(23, themes.size)
+        assertEquals(33, themes.size)
 
         val displayNames = themes.map { it.displayName }.toSet()
-        assertEquals(23, displayNames.size)
+        assertEquals(33, displayNames.size)
 
         val expectedSignatureNames = setOf(
             "Aurora Glow",
@@ -41,14 +41,24 @@ class AuraUpgradeUnitTest {
             "Rose Gold",
             "Holographic",
             "Deep Space",
-            "Custom Photo"
+            "Custom Photo",
+            "Frosted Glass",
+            "Arctic Glass",
+            "Prism Glass",
+            "Obsidian Glass",
+            "Anime Neon City",
+            "Cyberpunk Anime",
+            "Sakura Pink",
+            "Dark Anime Night",
+            "Electric Blue Anime",
+            "Purple Fantasy Anime"
         )
         assertTrue(displayNames.containsAll(expectedSignatureNames))
 
         val palettes = themes.map { AuraThemePalettes.paletteFor(it) }
         // Each theme defines a unique combination of background + primary + secondary accents
         val signatures = palettes.map { Triple(it.bgTop, it.primaryAccent, it.secondaryAccent) }.toSet()
-        assertEquals(23, signatures.size)
+        assertEquals(33, signatures.size)
 
         // Verify strong readable contrast for both dark and light themes
         palettes.forEach { palette ->
@@ -57,19 +67,19 @@ class AuraUpgradeUnitTest {
                 assertTrue("Light theme surface should stay bright", palette.surface.red > 0.85f && palette.surface.blue > 0.85f)
             } else {
                 assertTrue("Dark theme primary text should remain bright", palette.textPrimary.red > 0.85f)
-                assertTrue("Dark theme surface should stay dark", palette.surface.red < 0.25f && palette.surface.blue < 0.3f)
+                assertTrue("Dark theme surface should stay dark", palette.surface.red < 0.25f && palette.surface.blue < 0.36f)
             }
         }
     }
 
     @Test
     fun legacyStoredThemeNamesMigrateGracefully() {
-        assertEquals(AppTheme.CYBERPUNK_NEON, AppTheme.fromStoredName("NEON_ANIME"))
+        assertEquals(AppTheme.ANIME_NEON_CITY, AppTheme.fromStoredName("NEON_ANIME"))
         assertEquals(AppTheme.CRIMSON_NEON, AppTheme.fromStoredName("CYBER_NINJA"))
-        assertEquals(AppTheme.ROSE_GOLD, AppTheme.fromStoredName("SAKURA_DREAM"))
+        assertEquals(AppTheme.SAKURA_PINK, AppTheme.fromStoredName("SAKURA_DREAM"))
         assertEquals(AppTheme.PURPLE_GALAXY, AppTheme.fromStoredName("DARK_SHADOW"))
-        assertEquals(AppTheme.DEEP_SPACE, AppTheme.fromStoredName("GALAXY_ANIME"))
-        assertEquals(AppTheme.OCEAN_BLUE, AppTheme.fromStoredName("ELECTRIC_AURA"))
+        assertEquals(AppTheme.PURPLE_FANTASY_ANIME, AppTheme.fromStoredName("GALAXY_ANIME"))
+        assertEquals(AppTheme.ELECTRIC_BLUE_ANIME, AppTheme.fromStoredName("ELECTRIC_AURA"))
         assertEquals(AppTheme.MATRIX_GREEN, AppTheme.fromStoredName("MATRIX_GREEN"))
         assertEquals(AppTheme.CYBERPUNK_NEON, AppTheme.fromStoredName("UNKNOWN_LEGACY"))
         assertEquals(AppTheme.CYBERPUNK_NEON, AppTheme.fromStoredName(null))

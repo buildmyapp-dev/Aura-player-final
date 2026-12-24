@@ -35,6 +35,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Equalizer
+import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.NightlightRound
 import androidx.compose.material.icons.filled.Palette
@@ -80,6 +81,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.model.DEFAULT_EQUALIZER_PRESETS
 import com.example.data.model.PlayerTemplate
+import com.example.data.repository.AuraRepository
 import com.example.player.AuraAudioPlayer
 import com.example.ui.components.SongArtworkImage
 import com.example.ui.theme.AmberNeon
@@ -102,6 +104,8 @@ import kotlin.math.sin
 fun FullMusicPlayerDialog(
     player: AuraAudioPlayer,
     onClose: () -> Unit,
+    repository: AuraRepository? = null,
+    smartIntroSkipEnabled: Boolean = false,
     onSwitchToVideo: ((MediaItem, List<MediaItem>, Long) -> Unit)? = null
 ) {
     val state by player.state.collectAsState()
@@ -114,6 +118,7 @@ fun FullMusicPlayerDialog(
     var showSleepModal by remember { mutableStateOf(false) }
     var showSpeedModal by remember { mutableStateOf(false) }
     var showQueueDrawer by remember { mutableStateOf(false) }
+    var showIntroSkipDialog by remember { mutableStateOf(false) }
 
     // Vinyl & tape animations
     val infiniteTransition = rememberInfiniteTransition(label = "player_rot")
@@ -234,7 +239,7 @@ fun FullMusicPlayerDialog(
                             modifier = Modifier
                                 .size(280.dp)
                                 .clip(RoundedCornerShape(28.dp))
-                                .background(SurfaceDark)
+                                .background(palette.surface)
                                 .border(2.dp, CyanNeon.copy(alpha = 0.5f), RoundedCornerShape(28.dp))
                                 .padding(18.dp)
                         ) {
@@ -404,7 +409,7 @@ fun FullMusicPlayerDialog(
                                         .fillMaxWidth()
                                         .height(70.dp)
                                         .background(Color(0xFF050914), RoundedCornerShape(12.dp))
-                                        .border(1.dp, BorderSubtle, RoundedCornerShape(12.dp))
+                                        .border(1.dp, palette.borderSubtle, RoundedCornerShape(12.dp))
                                         .padding(horizontal = 24.dp),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
@@ -503,7 +508,7 @@ fun FullMusicPlayerDialog(
                             modifier = Modifier
                                 .size(280.dp)
                                 .clip(RoundedCornerShape(28.dp))
-                                .background(SurfaceDark)
+                                .background(palette.surface)
                                 .border(2.dp, Color(0xFF38BDF8).copy(alpha = 0.45f), RoundedCornerShape(28.dp))
                                 .padding(14.dp),
                             contentAlignment = Alignment.Center
@@ -754,6 +759,42 @@ fun FullMusicPlayerDialog(
                     Icon(Icons.Default.Speed, null, tint = palette.tertiaryAccent, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(4.dp))
                     Text("${state.playbackSpeed}x", color = palette.textPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                }
+
+                // Intro Skip Button (Audio tracks only)
+                if (!isVideoAudioMode && repository != null) {
+                    val hasCustomIntro = track.introManualStartMs >= 0L || track.introSkipDisabled || (smartIntroSkipEnabled && track.introDetectedStartMs >= 4000L)
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(if (hasCustomIntro) palette.primaryAccent.copy(alpha = 0.18f) else palette.surfaceElevated)
+                            .border(
+                                1.dp,
+                                if (hasCustomIntro) palette.primaryAccent.copy(alpha = 0.5f) else palette.borderSubtle,
+                                RoundedCornerShape(12.dp)
+                            )
+                            .clickable { showIntroSkipDialog = true }
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            Icons.Default.FastForward,
+                            null,
+                            tint = if (hasCustomIntro) palette.primaryAccent else palette.textSecondary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = when {
+                                track.introSkipDisabled -> "Intro Off"
+                                track.introManualStartMs >= 0L -> "Manual"
+                                else -> "Intro"
+                            },
+                            color = palette.textPrimary,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
             }
         }
@@ -1032,6 +1073,16 @@ fun FullMusicPlayerDialog(
                     }
                 }
             }
+        }
+
+        if (showIntroSkipDialog && repository != null) {
+            IntroSkipAdjustDialog(
+                track = track,
+                repository = repository,
+                player = player,
+                globalEnabled = smartIntroSkipEnabled,
+                onDismiss = { showIntroSkipDialog = false }
+            )
         }
     }
 }

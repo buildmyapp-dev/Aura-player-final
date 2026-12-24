@@ -34,7 +34,7 @@ class BackupRestoreSystemTest {
             setOf(BackupCategory.NOTEBOOK_NOTES),
             fixedTimeMs
         )
-        assertTrue(noteName.startsWith("My_Note_"))
+        assertTrue(noteName.startsWith("My_Notes_"))
         assertTrue(noteName.endsWith(".aura"))
 
         val hisabName = AuraArchiveCodec.formatBackupFileName(
@@ -52,7 +52,7 @@ class BackupRestoreSystemTest {
             ),
             fixedTimeMs
         )
-        assertTrue(bothName.startsWith("Aura_Backup_"))
+        assertTrue(bothName.startsWith("Aura_Complete_Backup_"))
         assertTrue(bothName.endsWith(".aura"))
     }
 
@@ -94,6 +94,7 @@ class BackupRestoreSystemTest {
                 put("phone", "9876543210")
                 put("normalizedPhone", "9876543210")
                 put("openingBalancePaise", 125050L)
+                put("referenceCode", "RAMU-2026-01")
                 put("createdAt", originalCreatedAt)
                 put("updatedAt", originalUpdatedAt)
             }
@@ -148,6 +149,9 @@ class BackupRestoreSystemTest {
         assertEquals(500000L, restoredTx.getLong("amountPaise"))
         assertEquals(originalCreatedAt, restoredTx.getLong("timestamp"))
         assertEquals("सामान उधार — حساب", restoredTx.getString("description"))
+
+        val restoredCustomer = JSONArray(payload.entryAsUtf8(AuraArchiveCodec.ENTRY_HISAB_CUSTOMERS)!!).getJSONObject(0)
+        assertEquals("RAMU-2026-01", restoredCustomer.getString("referenceCode"))
     }
 
     @Test

@@ -38,6 +38,24 @@ data class HisabDashboardSummary(
     val todayGivenPaise: Long
 )
 
+@Immutable
+data class HisabStatementBreakdown(
+    /** Balance before today's transactions (including opening balance & prior entries). */
+    val previousOutstandingPaise: Long,
+    /** Total charges / receivable increases (opening receivable + all given/credit/add entries). */
+    val totalChargesPaise: Long,
+    /** Total payments received before today (including negative opening balance). */
+    val previousPaymentsPaise: Long,
+    /** Payments received on the statement day (local calendar day of [nowMs]). */
+    val paidTodayPaise: Long,
+    /** New charges added today. */
+    val chargedTodayPaise: Long,
+    /** Sum of previousPaymentsPaise + paidTodayPaise. */
+    val totalPaymentsPaise: Long,
+    /** Final net remaining balance (matches computeCustomerSummary.netBalancePaise). */
+    val remainingBalancePaise: Long
+)
+
 /**
  * Pure, deterministic ledger calculation and formatting engine for My Hisab.
  * Uses integer paise (1 Rupee = 100 paise) for exact financial arithmetic with zero rounding drift.
@@ -207,6 +225,50 @@ object HisabLedgerCalculator {
         )
     }
 
+    /**
+     * Computes exact integer-paise payment statement breakdown distinguishing previous balance,
+     * previous payments, payments received today, total payments, and remaining balance.
+     */
+    fun computeStatementBreakdown(
+        customer: HisabCustomerEntity,
+        transactions: List<HisabTransactionEntity>,
+        nowMs: Long = System.currentTimeMillis()
+    ): HisabStatementBreakdown {
+        val startOfDay = startOfLocalDayMs(nowMs)
+        val endOfDay = startOfDay + 24L * 60L * 60L * 1000L
+
+        var priorCharges = if (customer.openingBalancePaise > 0L) customer.openingBalancePaise else 0L
+        var priorPayments = if (customer.openingBalancePaise < 0L) abs(customer.openingBalancePaise) else 0L
+        var chargedToday = 0L
+        var paidToday = 0L
+
+        for (tx in transactions) {
+            if (tx.customerId != customer.id) continue
+            val amt = tx.amountPaise.coerceAtLeast(0L)
+            val isToday = tx.timestamp in startOfDay until endOfDay
+            if (HisabTransactionEntity.isReceivableIncrease(tx.type)) {
+                if (isToday) chargedToday += amt else priorCharges += amt
+            } else {
+                if (isToday) paidToday += amt else priorPayments += amt
+            }
+        }
+
+        val previousOutstanding = priorCharges - priorPayments
+        val totalCharges = priorCharges + chargedToday
+        val totalPayments = priorPayments + paidToday
+        val remainingBalance = totalCharges - totalPayments
+
+        return HisabStatementBreakdown(
+            previousOutstandingPaise = previousOutstanding,
+            totalChargesPaise = totalCharges,
+            previousPaymentsPaise = priorPayments,
+            paidTodayPaise = paidToday,
+            chargedTodayPaise = chargedToday,
+            totalPaymentsPaise = totalPayments,
+            remainingBalancePaise = remainingBalance
+        )
+    }
+
     fun computeDashboardSummary(
         customers: List<HisabCustomerEntity>,
         transactions: List<HisabTransactionEntity>,
@@ -290,27 +352,31 @@ object HisabLedgerCalculator {
     fun buildReminderMessage(
         customerName: String,
         balancePaise: Long,
-        language: String = "hi"
+        language: String = "hi",
+        referenceCode: String = ""
     ): String {
         val cleanName = customerName.trim().ifEmpty { "Customer" }
         val amountFormatted = formatRupees(abs(balancePaise))
+        val cleanRef = referenceCode.trim()
+        val refSuffixEn = if (cleanRef.isNotEmpty()) " (Ref: $cleanRef)" else ""
+        val refSuffixHi = if (cleanRef.isNotEmpty()) " (Ref: $cleanRef)" else ""
         return if (language == "en") {
             when {
                 balancePaise > 0L ->
-                    "Hello $cleanName, a balance of $amountFormatted is pending in your account. Please pay at your convenience. Thank you.\n— Aura Player • My Hisab"
+                    "Hello $cleanName$refSuffixEn, a balance of $amountFormatted is pending in your account. Please pay at your convenience. Thank you.\n— Aura Player • My Hisab"
                 balancePaise < 0L ->
-                    "Hello $cleanName, your account currently shows $amountFormatted payable from our side. Thank you.\n— Aura Player • My Hisab"
+                    "Hello $cleanName$refSuffixEn, your account currently shows $amountFormatted payable from our side. Thank you.\n— Aura Player • My Hisab"
                 else ->
-                    "Hello $cleanName, your account balance is currently settled (₹0). Thank you.\n— Aura Player • My Hisab"
+                    "Hello $cleanName$refSuffixEn, your account balance is currently settled (₹0). Thank you.\n— Aura Player • My Hisab"
             }
         } else {
             when {
                 balancePaise > 0L ->
-                    "नमस्ते $cleanName, आपके खाते में $amountFormatted बाकी हैं। कृपया सुविधानुसार भुगतान कर दें। धन्यवाद।\n— Aura Player • My Hisab"
+                    "नमस्ते $cleanName$refSuffixHi, आपके खाते में $amountFormatted बाकी हैं। कृपया सुविधानुसार भुगतान कर दें। धन्यवाद।\n— Aura Player • My Hisab"
                 balancePaise < 0L ->
-                    "नमस्ते $cleanName, आपके खाते में हमारी तरफ से $amountFormatted देय हैं। धन्यवाद।\n— Aura Player • My Hisab"
+                    "नमस्ते $cleanName$refSuffixHi, आपके खाते में हमारी तरफ से $amountFormatted देय हैं। धन्यवाद।\n— Aura Player • My Hisab"
                 else ->
-                    "नमस्ते $cleanName, आपका खाता हिसाब बराबर (₹0) है। धन्यवाद।\n— Aura Player • My Hisab"
+                    "नमस्ते $cleanName$refSuffixHi, आपका खाता हिसाब बराबर (₹0) है। धन्यवाद।\n— Aura Player • My Hisab"
             }
         }
     }
@@ -341,6 +407,9 @@ object HisabLedgerCalculator {
         return buildString {
             appendLine("Aura Player • My Hisab Receipt")
             appendLine("Customer: ${customer.name}")
+            if (customer.referenceCode.isNotBlank()) {
+                appendLine("Ref Code: ${customer.referenceCode.trim()}")
+            }
             appendLine("Entry: $txTypeText — ${formatRupees(transaction.amountPaise)}")
             append("Date: ${formatDateTime(transaction.timestamp)}")
             appendLine(descLine)
@@ -356,6 +425,9 @@ object HisabLedgerCalculator {
         return buildString {
             appendLine("Aura Player • My Hisab Statement")
             appendLine("Customer: ${customer.name} (${customer.phone})")
+            if (customer.referenceCode.isNotBlank()) {
+                appendLine("Ref Code: ${customer.referenceCode.trim()}")
+            }
             appendLine("Date: ${formatDateTime(System.currentTimeMillis())}")
             appendLine("--------------------------------")
             appendLine("Total Given (Credit): ${formatRupees(summary.totalGivenPaise)}")
